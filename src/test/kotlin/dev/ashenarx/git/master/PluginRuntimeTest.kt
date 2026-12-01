@@ -96,6 +96,7 @@ class PluginRuntimeTest {
 
         assertEquals("Create branch “hotfix”", GitMasterBundle.message("popup.new.branch", "hotfix"))
         assertEquals("from main", GitMasterBundle.message("popup.new.branch.base", "main"))
+        assertEquals("3 branches", GitMasterBundle.message("popup.folder.size", 3))
     }
 
     private fun shortcutsIn(keymap: String): List<KeyStroke> =

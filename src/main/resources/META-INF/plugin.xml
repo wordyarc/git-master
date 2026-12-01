@@ -15,8 +15,14 @@
         <ul>
             <li><kbd>Up</kbd> / <kbd>Down</kbd>, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> — move the selection</li>
             <li><kbd>Enter</kbd> or a click — check out the selected branch</li>
+            <li><kbd>Enter</kbd> or a click on a folder — list the branches in it</li>
             <li><kbd>Esc</kbd> — clear the search, then close the popup</li>
         </ul>
+        Beyond the most recent branches, local branches that share a folder such as <code>feature/</code> or
+        <code>release/</code> collapse into one folder row. <kbd>Enter</kbd> on a folder lists its branches,
+        <kbd>Esc</kbd> returns to it, and typing <code>feature/</code> narrows the list to that folder. Folders
+        follow the IDE's <b>Group By Directory</b> option.<br/>
+        <br/>
         <kbd>Enter</kbd> on a remote branch checks it out as a new local branch. A name that matches no branch
         can be created from the current branch and checked out right away. A branch that is checked out in
         another worktree opens that worktree instead.<br/>

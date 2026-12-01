@@ -27,5 +27,5 @@ internal class FakeBranchActions(
     }
 
     override fun newBranchName(query: String): String? =
-        query.trim().replace(' ', '-').takeIf { it.isNotEmpty() && '~' !in it }
+        query.trim().trimEnd('/').replace(' ', '-').takeIf { it.isNotEmpty() && '~' !in it }
 }

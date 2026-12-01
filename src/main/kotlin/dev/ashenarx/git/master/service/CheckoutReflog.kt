@@ -12,10 +12,13 @@ private const val CHECKOUT_SUBJECT = "checkout: moving from "
 
 private const val TARGET_MARKER = " to "
 
-internal fun checkoutTargets(subjects: List<String>): List<String> =
+internal fun checkoutHistory(subjects: List<String>): List<String> =
     subjects
         .filter { it.startsWith(CHECKOUT_SUBJECT) }
-        .map { it.substringAfterLast(TARGET_MARKER) }
+        .flatMap { subject ->
+            val move = subject.removePrefix(CHECKOUT_SUBJECT)
+            listOf(move.substringAfterLast(TARGET_MARKER), move.substringBefore(TARGET_MARKER))
+        }
         .distinct()
 
 internal fun readCheckoutReflog(project: Project, root: VirtualFile): List<String> {
@@ -26,5 +29,5 @@ internal fun readCheckoutReflog(project: Project, root: VirtualFile): List<Strin
     }
 
     val result = Git.getInstance().runCommand(handler)
-    return if (result.success()) checkoutTargets(result.output) else emptyList()
+    return if (result.success()) checkoutHistory(result.output) else emptyList()
 }

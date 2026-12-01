@@ -11,6 +11,7 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     is BranchItem.Local -> Hint(ENTER, if (item.worktree == null) "popup.hint.checkout" else "popup.hint.worktree")
     is BranchItem.Remote -> Hint(ENTER, "popup.hint.track")
     is BranchItem.New -> Hint(ENTER, "popup.hint.create")
+    is BranchItem.Folder -> Hint(ENTER, "popup.hint.folder")
 }
 
 internal val HINT_LABEL_KEYS = listOf(
@@ -18,6 +19,7 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.worktree",
     "popup.hint.track",
     "popup.hint.create",
+    "popup.hint.folder",
 )
 
 private val ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)

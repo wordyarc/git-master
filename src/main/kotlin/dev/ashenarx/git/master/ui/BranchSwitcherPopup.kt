@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +26,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.util.io.FileUtil
 import dev.ashenarx.git.master.GitMasterBundle
@@ -132,11 +134,12 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
         listState.reveal(first = rows.revealStart(selectedRow), last = selectedRow)
     }
 
-    val context = RowContext(model.highlights, selectedId, colors, onResult)
+    val context = RowContext(model.highlights, selectedId, colors) { model.activate(it, onResult) }
 
     VerticallyScrollableContainer(scrollState = listState, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             branchRows(rows.local, context)
+            branchRows(rows.folders, context, spacing = if (rows.local.isEmpty()) 0.dp else Dimens.SectionSpacing)
 
             if (rows.remote.isNotEmpty()) {
                 item(key = REMOTE_HEADER_KEY) { SectionHeader(GitMasterBundle.message("popup.section.remote")) }
@@ -153,17 +156,18 @@ private class RowContext(
     val highlights: Map<String, List<IntRange>>,
     val selectedId: String?,
     val colors: RowColors,
-    val onResult: (SwitchOutcome) -> Unit,
+    val onActivate: (BranchItem) -> Unit,
 )
 
-private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContext) {
-    items(items, key = { it.id }) { item ->
+private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContext, spacing: Dp = 0.dp) {
+    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
         BranchRow(
             item = item,
             highlights = context.highlights[item.id].orEmpty(),
             isSelected = item.id == context.selectedId,
             colors = context.colors,
-            onClick = { context.onResult(SwitchOutcome.of(item)) },
+            onClick = { context.onActivate(item) },
+            modifier = Modifier.padding(top = if (index == 0) spacing else 0.dp),
         )
     }
 }
@@ -174,11 +178,13 @@ internal fun BranchRows.rowIndexOf(id: String?): Int {
     val index = all.indexOfFirst { it.id == id }
     if (index < 0) return -1
 
-    return if (index >= local.size && remote.isNotEmpty()) index + 1 else index
+    return if (index >= remoteStart && remote.isNotEmpty()) index + 1 else index
 }
 
 internal fun BranchRows.revealStart(row: Int): Int =
-    if (remote.isNotEmpty() && row == local.size + 1) local.size else row
+    if (remote.isNotEmpty() && row == remoteStart + 1) remoteStart else row
+
+private val BranchRows.remoteStart: Int get() = local.size + folders.size
 
 @Composable
 private fun Footer(item: BranchItem?) {

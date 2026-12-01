@@ -2,6 +2,7 @@ package dev.ashenarx.git.master.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.BranchRows
 import dev.ashenarx.git.master.model.Choice
 import dev.ashenarx.git.master.model.Ranking
+import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.matching
 import dev.ashenarx.git.master.model.moveSelection
 import dev.ashenarx.git.master.model.pageSelection
@@ -95,10 +97,19 @@ internal class BranchSwitcherModel(
         select(rows.all.lastOrNull()?.id)
     }
 
+    fun activate(item: BranchItem, onResult: (SwitchOutcome) -> Unit) {
+        when (item) {
+            is BranchItem.Folder -> queryState.setTextAndPlaceCursorAtEnd(item.name)
+            is BranchItem.Switchable -> onResult(SwitchOutcome.of(item))
+        }
+    }
+
     fun clearQuery(): Boolean {
-        if (queryState.text.isEmpty()) return false
+        val left = query
+        if (left.isEmpty()) return false
 
         queryState.clearText()
+        select(rows.folders.firstOrNull { left.trimStart().startsWith(it.name) }?.id)
         return true
     }
 

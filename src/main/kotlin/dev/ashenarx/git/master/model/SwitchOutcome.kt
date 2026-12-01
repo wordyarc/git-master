@@ -11,7 +11,7 @@ sealed interface SwitchOutcome {
     data class Create(val name: String) : SwitchOutcome
 
     companion object {
-        fun of(item: BranchItem): SwitchOutcome = when (item) {
+        fun of(item: BranchItem.Switchable): SwitchOutcome = when (item) {
             is BranchItem.Local -> item.worktree?.let { OpenWorktree(item, it) } ?: Checkout(item)
             is BranchItem.Remote -> Track(item)
             is BranchItem.New -> Create(item.name)

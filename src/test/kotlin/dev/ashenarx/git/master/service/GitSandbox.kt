@@ -37,7 +37,7 @@ internal fun gitSandboxFixture(): TestFixture<GitSandbox> = testFixture {
     initialized(GitSandbox(project, root, manager.repositories.single())) {}
 }
 
-internal fun git(directory: Path, vararg arguments: String): String {
+internal fun git(directory: Path, vararg arguments: String, environment: Map<String, String> = emptyMap()): String {
     val command = listOf("git", "-c", "user.name=Test", "-c", "user.email=test@example.com") + arguments
     val process = ProcessBuilder(command)
         .directory(directory.toFile())
@@ -45,6 +45,7 @@ internal fun git(directory: Path, vararg arguments: String): String {
         .apply {
             environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
             environment()["GIT_CONFIG_NOSYSTEM"] = "1"
+            environment().putAll(environment)
         }
         .start()
 
@@ -58,8 +59,9 @@ private fun repositoryFixture(): TestFixture<Path> = testFixture {
     val root = tempPathFixture(subdirName = "repo").init()
 
     git(root, "init", "--initial-branch", "main")
-    git(root, "commit", "--allow-empty", "--message", "Initial commit")
-    for (branch in listOf("alpha", "beta", "untouched")) git(root, "branch", branch)
+    git(root, "commit", "--allow-empty", "--message", "Initial commit", environment = mapOf("GIT_COMMITTER_DATE" to LONG_AGO))
+    for (branch in listOf("alpha", "beta")) git(root, "branch", branch)
+    git(root, "branch", "untouched", git(root, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Later work").trim())
     for (branch in listOf("alpha", "beta", "main")) git(root, "checkout", branch)
 
     git(root, "remote", "add", "origin", root.resolveSibling("origin.git").invariantSeparatorsPathString)
@@ -71,6 +73,8 @@ private fun repositoryFixture(): TestFixture<Path> = testFixture {
 }
 
 internal const val WORKTREE_DIRECTORY = "repo-parked"
+
+private const val LONG_AGO = "2020-01-01T00:00:00Z"
 
 private const val POLL_MILLIS = 20L
 

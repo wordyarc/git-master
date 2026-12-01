@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.intellij.testFramework.common.timeoutRunBlocking
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.SwitchOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,52 @@ class BranchSwitcherModelTest {
         assertTrue(model.clearQuery())
         assertEquals("", model.query)
         assertFalse(model.clearQuery(), "the second Escape has nothing to clear, so it closes the popup")
+    }
+
+    @Test
+    fun `activating a branch reports what to do with it`() = timeoutRunBlocking {
+        val model = modelOver(list)
+        val outcomes = mutableListOf<SwitchOutcome>()
+
+        model.activate(distant, outcomes::add)
+
+        assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Track(distant)), outcomes)
+        assertEquals("", model.query, "a branch is switched to, the search is left alone")
+    }
+
+    @Test
+    fun `activating a folder lists its branches instead of switching`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+        val outcomes = mutableListOf<SwitchOutcome>()
+        check(FEATURE_FOLDER in model.rows.folders) { "expected a folder in ${model.rows}" }
+
+        model.activate(FEATURE_FOLDER, outcomes::add)
+
+        assertEquals("feature/", model.query, "the folder is opened as a search, so typing on narrows it")
+        assertEquals(FOLDED_FEATURES, model.rows.local)
+        assertEquals(FOLDED_FEATURES.first().id, model.selectedId)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+    }
+
+    @Test
+    fun `leaving a folder puts the selection back on it`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+        model.activate(FEATURE_FOLDER) {}
+        model.moveSelection(+1)
+
+        assertTrue(model.clearQuery())
+
+        assertEquals(FEATURE_FOLDER.id, model.selectedId, "the next folder is a keystroke away, not a walk from the top")
+    }
+
+    @Test
+    fun `leaving a search that is not a folder selects the previous branch again`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+        model.queryState.setTextAndPlaceCursorAtEnd("spike")
+
+        model.clearQuery()
+
+        assertEquals("local:task-1", model.selectedId)
     }
 
     private fun modelOver(branches: BranchList): BranchSwitcherModel = modelOver(FakeBranchActions(branches))

@@ -124,6 +124,14 @@ internal class PopupScene(
     fun boundsOf(text: String): Rect? =
         scene.semanticsOwners.firstNotNullOfOrNull { it.unmergedRootSemanticsNode.find(text) }?.boundsInRoot
 
+    fun spansOf(text: String): List<IntRange> =
+        scene.semanticsOwners
+            .firstNotNullOfOrNull { it.unmergedRootSemanticsNode.find(text) }
+            ?.config?.getOrNull(SemanticsProperties.Text).orEmpty()
+            .filter { it.text == text }
+            .flatMap { it.spanStyles }
+            .map { it.start until it.end }
+
     fun imagesDescribed(description: String): List<Rect> =
         scene.semanticsOwners.flatMap { it.unmergedRootSemanticsNode.described(description) }.map { it.boundsInRoot }
 

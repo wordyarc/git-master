@@ -38,7 +38,7 @@ internal fun handleKeyEvent(
         Key.DirectionUp -> model.moveSelection(delta = -1)
         Key.PageDown -> model.moveSelectionByPage(delta = +keys.pageSize())
         Key.PageUp -> model.moveSelectionByPage(delta = -keys.pageSize())
-        Key.Enter, Key.NumPadEnter -> model.selectedItem?.let { onResult(SwitchOutcome.of(it)) }
+        Key.Enter, Key.NumPadEnter -> model.selectedItem?.let { model.activate(it, onResult) }
         Key.Escape -> if (!model.clearQuery()) onClose()
         Key.Tab -> Unit
         else -> return false

@@ -1,5 +1,6 @@
 package dev.ashenarx.git.master.service
 
+import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.openapi.Disposable
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -7,9 +8,11 @@ import com.intellij.testFramework.junit5.TestDisposable
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.SwitchOutcome
+import git4idea.config.GitVcsSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -36,10 +39,28 @@ class GitBranchesTest {
 
         assertEquals(Head("main"), list.head)
         assertEquals(
-            listOf("beta", "alpha", "parked", "untouched"),
+            listOf("beta", "alpha", "untouched", "parked"),
             list.local.map { it.name },
-            "main was reached from beta, and beta from alpha; the other two were never checked out here",
+            "main was reached from beta, and beta from alpha; of the two never checked out here, untouched has the later commit",
         )
+    }
+
+    @Test
+    fun `the list is grouped the way the IDE groups branches`() {
+        val settings = GitVcsSettings.getInstance(sandbox.project)
+        assertTrue(sandbox.branches.snapshot().grouped, "Group By Directory is on unless the user turns it off")
+
+        settings.setBranchGroupingSettings(GroupingKey.GROUPING_BY_DIRECTORY, false)
+        try {
+            assertFalse(sandbox.branches.snapshot().grouped)
+        } finally {
+            settings.setBranchGroupingSettings(GroupingKey.GROUPING_BY_DIRECTORY, true)
+        }
+    }
+
+    @Test
+    fun `the IDE cleans a folder name into a branch name, which is why the list has to refuse it`() {
+        assertEquals("feature", sandbox.branches.newBranchName("feature/"))
     }
 
     @Test
@@ -48,6 +69,15 @@ class GitBranchesTest {
 
         assertEquals("beta", list.local.first().name, "Enter right after opening must not wait for git")
         assertEquals(setOf("alpha", "beta", "parked", "untouched"), list.local.map { it.name }.toSet())
+    }
+
+    @Test
+    fun `once git has been asked, the list shown first keeps the order it reported`() = timeoutRunBlocking(TIMEOUT) {
+        val before = sandbox.branches.snapshot().local.map { it.name }
+        val collected = sandbox.branches.collect().local.map { it.name }
+        check(before != collected) { "the fixture has to tell the two orders apart, both are $before" }
+
+        assertEquals(collected, sandbox.branches.snapshot().local.map { it.name }, "rows must not jump each time the popup opens")
     }
 
     @Test

@@ -36,6 +36,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.leafStart
 import org.jetbrains.jewel.bridge.toComposeColor
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
@@ -108,23 +109,46 @@ internal fun BranchRow(
             is BranchItem.New -> NewBranchLabel(item, primary, secondary, Modifier.weight(1f))
 
             is BranchItem.Local -> {
-                BranchName(item.name, highlights, primary, colors, Modifier.weight(1f))
+                BranchName(item.name, highlights, primary, secondary, colors, Modifier.weight(1f))
                 LocalMetadata(item, secondary)
             }
 
-            is BranchItem.Remote -> BranchName(item.name, highlights, primary, colors, Modifier.weight(1f))
+            is BranchItem.Remote -> BranchName(item.name, highlights, primary, secondary, colors, Modifier.weight(1f))
+
+            is BranchItem.Folder -> FolderLabel(item, primary, secondary, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun BranchName(name: String, highlights: List<IntRange>, color: Color, colors: RowColors, modifier: Modifier) {
+private fun BranchName(
+    name: String,
+    highlights: List<IntRange>,
+    leaf: Color,
+    folders: Color,
+    colors: RowColors,
+    modifier: Modifier,
+) {
     Text(
-        text = remember(name, highlights, colors) { name.highlighted(highlights, colors) },
-        color = color,
+        text = remember(name, highlights, folders, colors) { name.styled(highlights, folders, colors) },
+        color = leaf,
         maxLines = 1,
         overflow = TextOverflow.StartEllipsis,
         modifier = modifier,
+    )
+}
+
+@Composable
+private fun FolderLabel(folder: BranchItem.Folder, primary: Color, secondary: Color, modifier: Modifier) {
+    val size = remember(folder.size) { GitMasterBundle.message("popup.folder.size", folder.size) }
+
+    Text(folder.name, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Spacer(Modifier.width(Dimens.MetadataGap))
+    Text(
+        text = folder.size.toString(),
+        color = secondary,
+        maxLines = 1,
+        modifier = Modifier.semantics { contentDescription = size },
     )
 }
 
@@ -185,17 +209,20 @@ private fun iconOf(item: BranchItem): IconKey = when (item) {
     is BranchItem.Local -> if (item.isFavorite) AllIconsKeys.Nodes.Favorite else AllIconsKeys.Vcs.BranchNode
     is BranchItem.Remote -> AllIconsKeys.Vcs.BranchNode
     is BranchItem.New -> AllIconsKeys.General.Add
+    is BranchItem.Folder -> AllIconsKeys.Nodes.Folder
 }
 
 private fun iconDescriptionOf(item: BranchItem): String? =
     if (item is BranchItem.Local && item.isFavorite) GitMasterBundle.message("popup.favorite") else null
 
-private fun String.highlighted(ranges: List<IntRange>, colors: RowColors): AnnotatedString {
-    if (ranges.isEmpty()) return AnnotatedString(this)
+private fun String.styled(highlights: List<IntRange>, folders: Color, colors: RowColors): AnnotatedString {
+    val leaf = leafStart(this)
+    if (leaf == 0 && highlights.isEmpty()) return AnnotatedString(this)
 
-    val span = SpanStyle(color = colors.matchContent, background = colors.matchBackground, fontWeight = FontWeight.Bold)
+    val match = SpanStyle(color = colors.matchContent, background = colors.matchBackground, fontWeight = FontWeight.Bold)
     return buildAnnotatedString {
-        append(this@highlighted)
-        ranges.forEach { addStyle(span, it.first, it.last + 1) }
+        append(this@styled)
+        if (leaf > 0) addStyle(SpanStyle(color = folders), 0, leaf)
+        highlights.forEach { addStyle(match, it.first, it.last + 1) }
     }
 }

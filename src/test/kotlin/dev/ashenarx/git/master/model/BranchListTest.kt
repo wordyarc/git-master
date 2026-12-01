@@ -48,6 +48,38 @@ class BranchListTest {
     }
 
     @Test
+    fun `branches never checked out follow their last commit, newest first`() {
+        val list = branchListOf(
+            head = head,
+            current = "main",
+            local = listOf(local("release/1.1.0"), local("release/1.2.0"), local("feature/build-logic")),
+            remote = emptyList(),
+            recent = emptyList(),
+            committed = mapOf("release/1.1.0" to 100L, "release/1.2.0" to 300L, "feature/build-logic" to 200L),
+        )
+
+        assertEquals(
+            listOf("release/1.2.0", "feature/build-logic", "release/1.1.0"),
+            list.local.map { it.name },
+            "the alphabet would put the oldest release above the newest one",
+        )
+    }
+
+    @Test
+    fun `the checkout history outranks commit dates`() {
+        val list = branchListOf(
+            head = head,
+            current = "main",
+            local = listOf(local("fresh"), local("visited")),
+            remote = emptyList(),
+            recent = listOf("main", "visited"),
+            committed = mapOf("fresh" to 900L, "visited" to 100L),
+        )
+
+        assertEquals(listOf("visited", "fresh"), list.local.map { it.name }, "the branch just left is the one to go back to")
+    }
+
+    @Test
     fun `checkout history mentions of deleted branches and commits are ignored`() {
         val list = listOf("alpha", "main", recent = listOf("main", "gone", "4f2a9c1", "alpha"))
 
@@ -83,6 +115,95 @@ class BranchListTest {
         assertEquals(list.local, rows.local)
         assertEquals(emptyList<BranchItem.Remote>(), rows.remote, "remote branches are noise until they are searched for")
         assertNull(rows.new)
+    }
+
+    @Test
+    fun `a list that fits the recent rows is shown whole`() {
+        val list = ordered("feature/a", "feature/b", "feature/c", "feature/d", "fix/e", "fix/f", "fix/g")
+
+        val rows = list.matching(query = "", newName = null).rows
+
+        assertEquals(list.local, rows.local)
+        assertEquals(emptyList<BranchItem.Folder>(), rows.folders, "a folder would only hide what there is room for")
+    }
+
+    @Test
+    fun `beyond the recent rows, branches that share a folder collapse into it`() {
+        val rows = gitFlow().matching(query = "", newName = null).rows
+
+        assertEquals(
+            RECENT + listOf("bugfix/crash", "bugfix/leak", "spike"),
+            rows.local.map { it.name },
+            "the most recent branches stay as they are, and two branches are not worth a folder",
+        )
+        assertEquals(
+            listOf(BranchItem.Folder("feature/", size = 5), BranchItem.Folder("release/", size = 3)),
+            rows.folders,
+            "a folder counts every local branch in it, the recent ones too, because opening it lists them all",
+        )
+        assertEquals(rows.local + rows.folders, rows.all, "folders come after the branches")
+    }
+
+    @Test
+    fun `folders are listed by name, whichever branch was used last`() {
+        val list = ordered(*RECENT.toTypedArray(), "zeta/a", "alpha/a", "zeta/b", "alpha/b", "zeta/c", "alpha/c")
+
+        assertEquals(listOf("alpha/", "zeta/"), list.matching("", newName = null).rows.folders.map { it.name })
+    }
+
+    @Test
+    fun `only the first level of a name makes a folder`() {
+        val list = ordered(*RECENT.toTypedArray(), "bot/gradle/a", "bot/gradle/b", "bot/npm/c")
+
+        assertEquals(listOf(BranchItem.Folder("bot/", size = 3)), list.matching("", newName = null).rows.folders)
+    }
+
+    @Test
+    fun `with grouping switched off the list stays flat`() {
+        val list = gitFlow().copy(grouped = false)
+
+        val rows = list.matching(query = "", newName = null).rows
+
+        assertEquals(list.local, rows.local)
+        assertEquals(emptyList<BranchItem.Folder>(), rows.folders)
+    }
+
+    @Test
+    fun `a folder name lists exactly the branches in that folder`() {
+        val ranking = folders().matching(query = "feature/", newName = "feature")
+
+        assertEquals(listOf("feature/logout", "feature/login"), ranking.rows.local.map { it.name }, "in the order of the list")
+        assertEquals(listOf("origin/feature/remote-only"), ranking.rows.remote.map { it.name })
+        assertEquals(BranchItem.Local("feature/logout"), ranking.top)
+        assertTrue(ranking.highlights.values.all { it.isEmpty() }, "the folder is the same on every row, marking it says nothing")
+    }
+
+    @Test
+    fun `text after a folder name filters inside the folder`() {
+        val ranking = folders().matching(query = "feature/flag", newName = null)
+
+        assertEquals(emptyList<BranchItem.Local>(), ranking.rows.local, "bugfix/feature-flag is in another folder")
+
+        val inside = folders().matching(query = "feature/out", newName = null)
+        val branch = inside.rows.local.single()
+
+        assertEquals("feature/logout", branch.name)
+        assertEquals("out", checkNotNull(inside.highlights[branch.id]).joinToString("") { branch.name.substring(it) })
+    }
+
+    @Test
+    fun `a folder that only a remote has can be listed too`() {
+        val rows = folders().matching(query = "bot/", newName = null).rows
+
+        assertEquals(emptyList<BranchItem.Local>(), rows.local)
+        assertEquals(listOf("origin/bot/gradle-9"), rows.remote.map { it.name })
+    }
+
+    @Test
+    fun `a shortened folder name still searches loosely`() {
+        val rows = folders().matching(query = "f/log", newName = null).rows
+
+        assertTrue(rows.local.any { it.name == "feature/login" }, "f/ is not a folder, so it is matched as text: ${rows.local}")
     }
 
     @Test
@@ -146,6 +267,17 @@ class BranchListTest {
     }
 
     @Test
+    fun `a name that git cannot store next to an existing branch is not offered for creation`() {
+        val list = folders()
+
+        assertNull(list.matching("feature", newName = "feature").rows.new, "feature/login already makes feature a folder")
+        assertNull(list.matching("feature/", newName = "feature").rows.new, "the IDE drops the trailing slash from the name")
+        assertNull(list.matching("spike/next", newName = "spike/next").rows.new, "spike is a branch, it cannot hold branches")
+        assertNull(list.matching("main/next", newName = "main/next").rows.new, "neither can the current branch")
+        assertEquals(BranchItem.New("feature/next", base = "main"), list.matching("feature/next", newName = "feature/next").rows.new)
+    }
+
+    @Test
     fun `a query that matches nothing leaves only the branch to create`() {
         val ranking = sample().matching(query = "zzz", newName = "zzz")
 
@@ -182,6 +314,27 @@ class BranchListTest {
         recent = listOf("main", "feature/popup"),
     )
 
+    private fun gitFlow(): BranchList = ordered(
+        *RECENT.toTypedArray(),
+        "feature/search",
+        "release/1.2",
+        "bugfix/crash",
+        "feature/export",
+        "release/1.1",
+        "bugfix/leak",
+        "feature/import",
+        "release/1.0",
+        "spike",
+    )
+
+    private fun folders(): BranchList = BranchList(
+        head = head,
+        local = listOf(local("feature/logout"), local("bugfix/feature-flag"), local("feature/login"), local("spike")),
+        remote = listOf(remote("origin/bot/gradle-9"), remote("origin/feature/remote-only")),
+    )
+
+    private fun ordered(vararg names: String): BranchList = BranchList(head, local = names.map { local(it) }, remote = emptyList())
+
     private fun listOf(vararg names: String, recent: List<String>): BranchList =
         branchListOf(head, current = "main", local = names.map { local(it) }, remote = emptyList(), recent = recent)
 
@@ -189,4 +342,8 @@ class BranchListTest {
         BranchItem.Local(name, isFavorite = isFavorite, worktree = worktree)
 
     private fun remote(name: String) = BranchItem.Remote(name, remote = name.substringBefore('/'))
+
+    private companion object {
+        val RECENT = listOf("feature/popup", "feature/rows", "develop", "task-4", "task-5", "task-6", "task-7")
+    }
 }

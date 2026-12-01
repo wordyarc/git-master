@@ -1,6 +1,7 @@
 package dev.ashenarx.git.master.service
 
 import com.intellij.dvcs.DvcsUtil
+import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.dvcs.repo.Repository
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.Disposable
@@ -24,17 +25,31 @@ import git4idea.repo.GitRepositoryManager
 import git4idea.ui.branch.GitBranchManager
 import git4idea.validators.GitRefNameValidator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
 class GitBranches internal constructor(private val project: Project, private val repository: GitRepository) {
 
-    fun snapshot(): BranchList = list(recent = platformRecent())
+    fun snapshot(): BranchList {
+        val known = project.service<BranchHistoryCache>()[repository.root]
+
+        return list(known.copy(recent = platformRecent() + known.recent))
+    }
 
     suspend fun collect(): BranchList {
-        val recent = withContext(Dispatchers.IO) { readCheckoutReflog(project, repository.root) }
+        val root = repository.root
+        val history = withContext(Dispatchers.IO) {
+            coroutineScope {
+                val recent = async { readCheckoutReflog(project, root) }
+                val committed = async { readCommitTimes(project, root) }
+                BranchHistory(recent.await(), committed.await())
+            }
+        }
+        project.service<BranchHistoryCache>()[root] = history
 
-        return list(recent.ifEmpty(::platformRecent))
+        return list(history.copy(recent = history.recent.ifEmpty(::platformRecent)))
     }
 
     fun newBranchName(query: String): String? {
@@ -83,7 +98,7 @@ class GitBranches internal constructor(private val project: Project, private val
 
     private fun platformRecent(): List<String> = repository.branches.recentCheckoutBranches.map { it.name }
 
-    private fun list(recent: List<String>): BranchList {
+    private fun list(history: BranchHistory): BranchList {
         val branches = repository.branches
         val favorites = project.service<GitBranchManager>()
         val worktrees = repository.workingTreeHolder.getWorkingTrees()
@@ -104,7 +119,9 @@ class GitBranches internal constructor(private val project: Project, private val
                 )
             },
             remote = branches.remoteBranches.map { BranchItem.Remote(it.nameForLocalOperations, it.remote.name) },
-            recent = recent,
+            recent = history.recent,
+            committed = history.committed,
+            grouped = GitVcsSettings.getInstance(project).branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
         )
     }
 

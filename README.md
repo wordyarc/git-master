@@ -10,8 +10,9 @@ Git Master is an IntelliJ Platform plugin for switching branches without walking
 
 Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>`</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd> on macOS). Local
 branches are listed from the most recently checked out, and the branch you were on before the current one is already
-selected, so <kbd>Enter</kbd> switches back to it. Type to filter local and remote branches by name. Search tolerates
-common typos and supports keyboard-layout correction.
+selected, so <kbd>Enter</kbd> switches back to it. Branches that were never checked out follow by their last commit,
+newest first. Type to filter local and remote branches by name. Search tolerates common typos and supports
+keyboard-layout correction.
 
 ## Shortcuts
 
@@ -22,6 +23,7 @@ common typos and supports keyboard-layout correction.
 | <kbd>Up</kbd> / <kbd>Down</kbd>                                      | Move the selection                        |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                            | Move the selection by a page              |
 | <kbd>Enter</kbd> or a click                                          | Check out the selected branch             |
+| <kbd>Enter</kbd> or a click on a folder                              | List the branches in the folder           |
 | <kbd>Esc</kbd>                                                       | Clear the search, then close the popup    |
 
 On macOS, the default shortcut is <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd>.
@@ -32,6 +34,21 @@ What <kbd>Enter</kbd> does depends on the selected row:
 - A remote branch is checked out as a new local branch.
 - A name that matches no branch is created from the current branch and checked out.
 - A branch that is checked out in another worktree opens that worktree instead.
+- A folder lists its branches.
+
+## Folders
+
+In a branch name such as `feature/login-form`, the folders are dimmed so that the last part stands out.
+
+The seven most recent branches are always listed in full. Below them, three or more local branches that share a
+first-level folder, for example `feature/`, `bugfix/` or `release/`, collapse into one folder row with the number of
+branches in it. <kbd>Enter</kbd> on a folder puts its name into the search field and lists its branches;
+<kbd>Esc</kbd> returns to the folder. Typing `feature/` by hand does the same, and anything typed after the slash
+filters inside the folder or names a new branch in it.
+
+Folders follow the **Group By Directory** option of the IDE's Branches popup: with the option off, the list stays flat.
+
+## Checkout
 
 Checkouts go through the IDE's own Git integration, so Smart Checkout, notifications and rollback work as they do for
 the built-in Branches popup. In a project with several repositories the popup works on the repository shown in the

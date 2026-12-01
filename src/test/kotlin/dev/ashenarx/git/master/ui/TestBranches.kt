@@ -19,3 +19,10 @@ internal fun branches(
     remote: List<BranchItem.Remote> = emptyList(),
     head: Head? = Head("main"),
 ) = BranchList(head, local.toList(), remote)
+
+internal val FOLDED_FEATURES = listOf(local("feature/login"), local("feature/logout"), local("feature/search"))
+
+internal val FEATURE_FOLDER = BranchItem.Folder("feature/", size = FOLDED_FEATURES.size)
+
+internal fun foldedBranches(): BranchList =
+    branches(*((1..7).map { local("task-$it") } + FOLDED_FEATURES + local("spike")).toTypedArray())

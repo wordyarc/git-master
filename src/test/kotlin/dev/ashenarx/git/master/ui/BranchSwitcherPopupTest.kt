@@ -299,6 +299,87 @@ class BranchSwitcherPopupTest {
         assertEquals(-1, rows.rowIndexOf(null))
     }
 
+    @Test
+    fun `folder rows follow the branches without a header of their own`() {
+        val rows = BranchRows(local = listOf(popupBranch, loginBranch), folders = listOf(FEATURE_FOLDER))
+
+        assertEquals(2, rows.rowIndexOf(FEATURE_FOLDER.id))
+        assertEquals(2, rows.revealStart(2))
+    }
+
+    @Test
+    fun `the folders of a branch name are set apart from its last part`() {
+        runInEdtAndWait {
+            popup(branches(popupBranch, local("develop"))).use { scene ->
+                scene.frames()
+
+                assertEquals(listOf(0 until "feature/".length), scene.spansOf("feature/popup"), "only the folders are restyled")
+                assertEquals(emptyList<IntRange>(), scene.spansOf("develop"), "a name without folders is shown as it is")
+            }
+        }
+    }
+
+    @Test
+    fun `less recently used branches that share a folder are collapsed into one row`() {
+        runInEdtAndWait {
+            popup(foldedBranches()).use { scene ->
+                scene.frames()
+
+                val branch = checkNotNull(scene.boundsOf("spike")) { "a branch without a folder stays a row" }
+                val folder = checkNotNull(scene.boundsOf("feature/"))
+                assertTrue(branch.bottom <= folder.top, "folders come after the branches")
+                assertEquals(1, scene.imagesDescribed("3 branches").size, "the row says how much it hides")
+                assertNull(scene.boundsOf("feature/login"), "the folder stands for its branches")
+            }
+        }
+    }
+
+    @Test
+    fun `enter on a folder lists its branches and escape returns to the folder`() {
+        runInEdtAndWait {
+            popup(foldedBranches()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionUp)
+                scene.frames()
+                assertTrue(scene.texts().any { it == "$ENTER show branches" }, "expected the folder hint in ${scene.texts()}")
+
+                scene.press(Key.Enter)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("feature/login"))
+                assertNull(scene.boundsOf("spike"), "only the folder is listed")
+                assertEquals(emptyList<SwitchOutcome>(), outcomes, "opening a folder switches nothing")
+
+                scene.press(Key.Escape)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("spike"), "the whole list is back")
+                assertEquals(0, dismissed)
+
+                scene.press(Key.Enter)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("feature/login"), "the folder that was left is selected again")
+            }
+        }
+    }
+
+    @Test
+    fun `a click opens a folder`() {
+        runInEdtAndWait {
+            popup(foldedBranches()).use { scene ->
+                scene.frames()
+
+                scene.click("feature/")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("feature/logout"))
+            }
+        }
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+    }
+
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
     private fun popup(branches: BranchList): PopupScene {

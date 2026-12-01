@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Test
 class CheckoutReflogTest {
 
     @Test
-    fun `checkout targets are listed newest first, each once`() {
-        val targets = checkoutTargets(
+    fun `checked out branches are listed newest first, each once`() {
+        val targets = checkoutHistory(
             listOf(
                 "checkout: moving from feature/popup to main",
                 "checkout: moving from main to feature/popup",
@@ -21,7 +21,7 @@ class CheckoutReflogTest {
 
     @Test
     fun `entries that are not checkouts are skipped`() {
-        val targets = checkoutTargets(
+        val targets = checkoutHistory(
             listOf(
                 "commit: Add the popup",
                 "rebase (finish): returning to refs/heads/feature/popup",
@@ -30,16 +30,35 @@ class CheckoutReflogTest {
             ),
         )
 
-        assertEquals(listOf("feature/popup"), targets, "a commit message may well contain the words \" to \"")
+        assertEquals(listOf("feature/popup", "main"), targets, "a commit message may well contain the words \" to \"")
     }
 
     @Test
     fun `a branch whose name contains the word to is read whole`() {
-        assertEquals(listOf("move-to-jewel"), checkoutTargets(listOf("checkout: moving from main to move-to-jewel")))
+        assertEquals(
+            listOf("move-to-jewel", "main"),
+            checkoutHistory(listOf("checkout: moving from main to move-to-jewel")),
+        )
     }
 
     @Test
     fun `an empty reflog has no targets`() {
-        assertEquals(emptyList<String>(), checkoutTargets(emptyList()))
+        assertEquals(emptyList<String>(), checkoutHistory(emptyList()))
+    }
+
+    @Test
+    fun `the branch the history starts from is part of it`() {
+        val history = checkoutHistory(
+            listOf(
+                "checkout: moving from develop to feature/popup",
+                "checkout: moving from main to develop",
+            ),
+        )
+
+        assertEquals(
+            listOf("feature/popup", "develop", "main"),
+            history,
+            "main was never switched to, yet it is where the first switch started",
+        )
     }
 }

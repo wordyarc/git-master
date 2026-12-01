@@ -84,6 +84,19 @@ class PopupKeysTest {
     }
 
     @Test
+    fun `enter on a folder opens it and switches nothing`() {
+        val folded = BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined)
+        folded.load()
+        folded.select(FEATURE_FOLDER.id)
+
+        assertTrue(handle(event(Key.Enter), folded))
+
+        assertEquals("feature/", folded.query)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+        assertEquals(0, closed, "the popup stays open on the folder's branches")
+    }
+
+    @Test
     fun `enter with nothing to select does nothing but is still consumed`() {
         model.queryState.setTextAndPlaceCursorAtEnd("zz~")
 
@@ -178,7 +191,7 @@ class PopupKeysTest {
         alt: Boolean = false,
     ): KeyEvent = KeyEvent(key = key, type = type, isCtrlPressed = ctrl, isShiftPressed = shift, isAltPressed = alt)
 
-    private fun handle(event: KeyEvent): Boolean = handleKeyEvent(
+    private fun handle(event: KeyEvent, model: BranchSwitcherModel = this.model): Boolean = handleKeyEvent(
         event = event,
         model = model,
         keys = keys,
