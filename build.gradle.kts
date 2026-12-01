@@ -1,21 +1,98 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
-    id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.changelog")
-    id("org.jetbrains.intellij.platform")
+    alias(libs.plugins.kotlin)
+    alias(libs.plugins.intellijPlatform)
 }
 
-// Read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin.html
-dependencies {
-    testImplementation(libs.junit)
+group = providers.gradleProperty("pluginGroup").get()
+version = providers.gradleProperty("pluginVersion").get()
 
-    // IntelliJ Platform Gradle Plugin Dependencies Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
+kotlin {
+    jvmToolchain(providers.gradleProperty("javaVersion").get().toInt())
+
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
+repositories {
+    mavenCentral()
+
     intellijPlatform {
-        intellijIdea("2025.3.6.1")
-        testFramework(TestFrameworkType.Platform)
+        defaultRepositories()
+    }
+}
 
-        // Add plugin dependencies for compilation here, for example:
-        // bundledPlugin("com.intellij.java")
+dependencies {
+    testImplementation(libs.junitJupiter)
+    testRuntimeOnly(libs.junitPlatformLauncher)
+    testRuntimeOnly(libs.junit4)
+
+    intellijPlatform {
+        intellijIdea(providers.gradleProperty("platformVersion"))
+
+        testFramework(TestFrameworkType.Platform)
+        testFramework(TestFrameworkType.JUnit5)
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+
+    // Station crashes in a test IDE on a class from its own test distribution, failing a random test.
+    systemProperty("idea.suppressed.plugins.id", "com.jetbrains.station")
+}
+
+tasks.jar {
+    from("LICENSE") {
+        into("META-INF")
+    }
+}
+
+tasks.verifyPluginSignature {
+    inputArchiveFile = tasks.signPlugin.flatMap { it.signedArchiveFile }
+}
+
+tasks.publishPlugin {
+    archiveFiles.setFrom(tasks.signPlugin.flatMap { it.signedArchiveFile })
+    dependsOn(tasks.verifyPluginSignature)
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = providers.gradleProperty("pluginSinceBuild")
+        }
+
+        changeNotes = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md"))
+            .asText
+            .map { changelog ->
+                changelog.lineSequence()
+                    .dropWhile { !it.startsWith("## ") }
+                    .drop(1)
+                    .takeWhile { !it.startsWith("## ") }
+                    .map(String::trim)
+                    .filter { it.startsWith("- ") }
+                    .joinToString(separator = "", prefix = "<ul>", postfix = "</ul>") {
+                        "<li>${it.removePrefix("- ")}</li>"
+                    }
+            }
+    }
+
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
+
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+    }
+
+    pluginVerification {
+        ides {
+            recommended()
+        }
     }
 }

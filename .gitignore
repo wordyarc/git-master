@@ -1,4 +1,21 @@
+# Gradle
 .gradle
-.idea
-.intellijPlatform
 build
+
+# IntelliJ Platform Gradle Plugin
+.intellijPlatform
+.kotlin
+
+# IDE
+.idea/*
+!.idea/icon.png
+!.idea/icon.svg
+!.idea/icon_dark.svg
+!.idea/inspectionProfiles/
+!.idea/.name
+
+# macOS
+.DS_Store
+
+.local
+signing/

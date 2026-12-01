@@ -1,5 +1,5 @@
-<!-- Keep a Changelog guide -> https://keepachangelog.com -->
+# Changelog
 
-# Git-master Changelog
+The topmost section is published as the plugin's change notes.
 
-## [Unreleased]
+## 1.*.*
