@@ -52,10 +52,13 @@ class BranchListTest {
         val list = branchListOf(
             head = head,
             current = "main",
-            local = listOf(local("release/1.1.0"), local("release/1.2.0"), local("feature/build-logic")),
+            local = listOf(
+                local("release/1.1.0", lastCommit = 100),
+                local("release/1.2.0", lastCommit = 300),
+                local("feature/build-logic", lastCommit = 200),
+            ),
             remote = emptyList(),
             recent = emptyList(),
-            committed = mapOf("release/1.1.0" to 100L, "release/1.2.0" to 300L, "feature/build-logic" to 200L),
         )
 
         assertEquals(
@@ -70,10 +73,9 @@ class BranchListTest {
         val list = branchListOf(
             head = head,
             current = "main",
-            local = listOf(local("fresh"), local("visited")),
+            local = listOf(local("fresh", lastCommit = 900), local("visited", lastCommit = 100)),
             remote = emptyList(),
             recent = listOf("main", "visited"),
-            committed = mapOf("fresh" to 900L, "visited" to 100L),
         )
 
         assertEquals(listOf("visited", "fresh"), list.local.map { it.name }, "the branch just left is the one to go back to")
@@ -142,6 +144,15 @@ class BranchListTest {
             "a folder counts every local branch in it, the recent ones too, because opening it lists them all",
         )
         assertEquals(rows.local + rows.folders, rows.all, "folders come after the branches")
+    }
+
+    @Test
+    fun `a folder counts the current branch when it lives there`() {
+        val list = gitFlow().copy(head = Head("release/2.0"))
+
+        val folders = list.matching(query = "", newName = null).rows.folders
+
+        assertEquals(BranchItem.Folder("release/", size = 4), folders.single { it.name == "release/" }, "opening it shows that branch too")
     }
 
     @Test
@@ -267,6 +278,43 @@ class BranchListTest {
     }
 
     @Test
+    fun `the current branch is found by the search but is not a row to act on`() {
+        val ranking = sample().matching(query = "main", newName = "main")
+        val current = checkNotNull(ranking.rows.current) { "searching for the branch one is on must not look like a miss" }
+
+        assertEquals(BranchItem.Current("main"), current)
+        assertEquals("main", checkNotNull(ranking.highlights[current.id]).joinToString("") { current.name.substring(it) })
+        assertEquals(emptyList<BranchItem>(), ranking.rows.all, "there is nothing to switch to")
+        assertNull(ranking.top)
+        assertTrue(!ranking.rows.isEmpty, "the popup has a row to show")
+    }
+
+    @Test
+    fun `the current branch stays out of the list until it is searched for`() {
+        assertNull(sample().matching(query = "", newName = null).rows.current, "the header already shows it")
+        assertNull(sample().matching(query = "popup", newName = null).rows.current)
+    }
+
+    @Test
+    fun `an open folder shows the current branch when it lives there`() {
+        val list = folders().copy(head = Head("feature/now"))
+
+        val ranking = list.matching(query = "feature/", newName = null)
+
+        assertEquals(BranchItem.Current("feature/now"), ranking.rows.current)
+        assertEquals("feature/", ranking.folder)
+        assertNull(list.matching(query = "bot/", newName = null).rows.current, "it is in another folder")
+    }
+
+    @Test
+    fun `only a query that starts with an existing folder is inside a folder`() {
+        assertEquals("feature/", folders().matching(query = "feature/log", newName = null).folder)
+        assertNull(folders().matching(query = "f/log", newName = null).folder)
+        assertNull(folders().matching(query = "spike", newName = null).folder)
+        assertNull(folders().matching(query = "", newName = null).folder)
+    }
+
+    @Test
     fun `a name that git cannot store next to an existing branch is not offered for creation`() {
         val list = folders()
 
@@ -338,8 +386,8 @@ class BranchListTest {
     private fun listOf(vararg names: String, recent: List<String>): BranchList =
         branchListOf(head, current = "main", local = names.map { local(it) }, remote = emptyList(), recent = recent)
 
-    private fun local(name: String, isFavorite: Boolean = false, worktree: String? = null) =
-        BranchItem.Local(name, isFavorite = isFavorite, worktree = worktree)
+    private fun local(name: String, isFavorite: Boolean = false, worktree: String? = null, lastCommit: Long? = null) =
+        BranchItem.Local(name, isFavorite = isFavorite, worktree = worktree, lastCommit = lastCommit)
 
     private fun remote(name: String) = BranchItem.Remote(name, remote = name.substringBefore('/'))
 

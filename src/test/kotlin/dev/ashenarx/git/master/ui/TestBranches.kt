@@ -10,9 +10,11 @@ internal fun local(
     hasIncoming: Boolean = false,
     hasOutgoing: Boolean = false,
     worktree: String? = null,
-) = BranchItem.Local(name, isFavorite, hasIncoming, hasOutgoing, worktree)
+    lastCommit: Long? = null,
+) = BranchItem.Local(name, isFavorite, hasIncoming, hasOutgoing, worktree, lastCommit)
 
-internal fun remote(name: String) = BranchItem.Remote(name, remote = name.substringBefore('/'))
+internal fun remote(name: String, lastCommit: Long? = null) =
+    BranchItem.Remote(name, remote = name.substringBefore('/'), lastCommit = lastCommit)
 
 internal fun branches(
     vararg local: BranchItem.Local,

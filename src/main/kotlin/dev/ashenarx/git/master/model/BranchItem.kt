@@ -12,11 +12,12 @@ sealed interface BranchItem {
         val hasIncoming: Boolean = false,
         val hasOutgoing: Boolean = false,
         val worktree: String? = null,
+        val lastCommit: Long? = null,
     ) : Switchable {
         override val id: String get() = "local:$name"
     }
 
-    data class Remote(override val name: String, val remote: String) : Switchable {
+    data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Switchable {
         override val id: String get() = "remote:$name"
 
         val localName: String get() = name.removePrefix("$remote/")
@@ -28,5 +29,9 @@ sealed interface BranchItem {
 
     data class Folder(override val name: String, val size: Int) : BranchItem {
         override val id: String get() = "folder:$name"
+    }
+
+    data class Current(override val name: String) : BranchItem {
+        override val id: String get() = "current:$name"
     }
 }

@@ -33,9 +33,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.intellij.ui.Gray
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBUI
+import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.UIUtil
 import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.ageOf
 import dev.ashenarx.git.master.model.leafStart
 import org.jetbrains.jewel.bridge.toComposeColor
 import org.jetbrains.jewel.foundation.theme.JewelTheme
@@ -48,6 +50,8 @@ import org.jetbrains.jewel.ui.theme.simpleListItemStyle
 private const val INCOMING_MARK = "↓"
 
 private const val OUTGOING_MARK = "↑"
+
+private const val MILLIS_IN_SECOND = 1000
 
 @Immutable
 internal class RowColors(
@@ -74,10 +78,12 @@ internal fun BranchRow(
     highlights: List<IntRange>,
     isSelected: Boolean,
     colors: RowColors,
+    now: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = JewelTheme.simpleListItemStyle
+    val isInteractive = item !is BranchItem.Current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
@@ -96,9 +102,9 @@ internal fun BranchRow(
             .padding(style.metrics.outerPadding)
             .background(background, RoundedCornerShape(style.metrics.selectionBackgroundCornerSize))
             .semantics(mergeDescendants = true) { selected = isSelected }
-            .hoverable(interactionSource)
+            .hoverable(interactionSource, enabled = isInteractive)
             .focusProperties { canFocus = false }
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, enabled = isInteractive, onClick = onClick)
             .padding(style.metrics.innerPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,11 +117,21 @@ internal fun BranchRow(
             is BranchItem.Local -> {
                 BranchName(item.name, highlights, primary, secondary, colors, Modifier.weight(1f))
                 LocalMetadata(item, secondary)
+                AgeLabel(item.lastCommit, now, secondary)
             }
 
-            is BranchItem.Remote -> BranchName(item.name, highlights, primary, secondary, colors, Modifier.weight(1f))
+            is BranchItem.Remote -> {
+                BranchName(item.name, highlights, primary, secondary, colors, Modifier.weight(1f))
+                AgeLabel(item.lastCommit, now, secondary)
+            }
 
             is BranchItem.Folder -> FolderLabel(item, primary, secondary, Modifier.weight(1f))
+
+            is BranchItem.Current -> {
+                BranchName(item.name, highlights, secondary, secondary, colors, Modifier.weight(1f))
+                Spacer(Modifier.width(Dimens.MetadataGap))
+                Text(GitMasterBundle.message("popup.current"), color = secondary, maxLines = 1)
+            }
         }
     }
 }
@@ -150,6 +166,21 @@ private fun FolderLabel(folder: BranchItem.Folder, primary: Color, secondary: Co
         maxLines = 1,
         modifier = Modifier.semantics { contentDescription = size },
     )
+    Spacer(Modifier.width(Dimens.BadgeGap))
+    Icon(key = AllIconsKeys.General.ChevronRight, contentDescription = null)
+}
+
+@Composable
+private fun AgeLabel(lastCommit: Long?, now: Long, color: Color) {
+    if (lastCommit == null) return
+
+    val age = remember(lastCommit, now) { ageText(ageOf(lastCommit, now)) }
+    val description = remember(lastCommit) {
+        GitMasterBundle.message("popup.age.description", DateFormatUtil.formatPrettyDateTime(lastCommit * MILLIS_IN_SECOND))
+    }
+
+    Spacer(Modifier.width(Dimens.MetadataGap))
+    Text(age, color = color, maxLines = 1, modifier = Modifier.semantics { contentDescription = description })
 }
 
 @Composable
@@ -207,7 +238,7 @@ private fun SyncMark(mark: String, description: String, color: Color) {
 
 private fun iconOf(item: BranchItem): IconKey = when (item) {
     is BranchItem.Local -> if (item.isFavorite) AllIconsKeys.Nodes.Favorite else AllIconsKeys.Vcs.BranchNode
-    is BranchItem.Remote -> AllIconsKeys.Vcs.BranchNode
+    is BranchItem.Remote, is BranchItem.Current -> AllIconsKeys.Vcs.BranchNode
     is BranchItem.New -> AllIconsKeys.General.Add
     is BranchItem.Folder -> AllIconsKeys.Nodes.Folder
 }

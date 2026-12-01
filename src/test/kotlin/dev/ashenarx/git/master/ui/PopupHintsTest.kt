@@ -22,6 +22,11 @@ class PopupHintsTest {
     }
 
     @Test
+    fun `the current branch cannot be acted on, so it has no hint`() {
+        assertNull(hintFor(BranchItem.Current("main")))
+    }
+
+    @Test
     fun `every hint the popup can show is listed for the bundle check`() {
         val shown = listOf(
             local("feature"),
@@ -29,7 +34,7 @@ class PopupHintsTest {
             remote("origin/feature"),
             BranchItem.New("feature", base = "main"),
             BranchItem.Folder("feature/", size = 3),
-        ).mapNotNull { hintFor(it)?.labelKey }
+        ).mapNotNull { hintFor(it)?.labelKey } + BACK_HINT.labelKey
 
         assertEquals(HINT_LABEL_KEYS, shown)
     }

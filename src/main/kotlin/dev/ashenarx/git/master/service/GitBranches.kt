@@ -116,11 +116,13 @@ class GitBranches internal constructor(private val project: Project, private val
                     hasIncoming = hasIncoming(branch.name),
                     hasOutgoing = hasOutgoing(branch.name),
                     worktree = worktrees[branch.name],
+                    lastCommit = history.committed[branch.fullName],
                 )
             },
-            remote = branches.remoteBranches.map { BranchItem.Remote(it.nameForLocalOperations, it.remote.name) },
+            remote = branches.remoteBranches.map { branch ->
+                BranchItem.Remote(branch.nameForLocalOperations, branch.remote.name, history.committed[branch.fullName])
+            },
             recent = history.recent,
-            committed = history.committed,
             grouped = GitVcsSettings.getInstance(project).branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
         )
     }

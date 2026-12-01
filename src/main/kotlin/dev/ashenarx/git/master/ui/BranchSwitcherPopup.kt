@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -86,7 +85,7 @@ internal fun BranchSwitcherPopup(
             }
         }
 
-        Footer(model.selectedItem)
+        Footer(model.selectedItem, inFolder = model.folder != null)
     }
 }
 
@@ -134,10 +133,11 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
         listState.reveal(first = rows.revealStart(selectedRow), last = selectedRow)
     }
 
-    val context = RowContext(model.highlights, selectedId, colors) { model.activate(it, onResult) }
+    val context = RowContext(model.highlights, selectedId, colors, model.openedAt) { model.activate(it, onResult) }
 
     VerticallyScrollableContainer(scrollState = listState, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            branchRows(listOfNotNull(rows.current), context)
             branchRows(rows.local, context)
             branchRows(rows.folders, context, spacing = if (rows.local.isEmpty()) 0.dp else Dimens.SectionSpacing)
 
@@ -156,6 +156,7 @@ private class RowContext(
     val highlights: Map<String, List<IntRange>>,
     val selectedId: String?,
     val colors: RowColors,
+    val now: Long,
     val onActivate: (BranchItem) -> Unit,
 )
 
@@ -166,6 +167,7 @@ private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContex
             highlights = context.highlights[item.id].orEmpty(),
             isSelected = item.id == context.selectedId,
             colors = context.colors,
+            now = context.now,
             onClick = { context.onActivate(item) },
             modifier = Modifier.padding(top = if (index == 0) spacing else 0.dp),
         )
@@ -178,28 +180,33 @@ internal fun BranchRows.rowIndexOf(id: String?): Int {
     val index = all.indexOfFirst { it.id == id }
     if (index < 0) return -1
 
-    return if (index >= remoteStart && remote.isNotEmpty()) index + 1 else index
+    return leading + if (index >= remoteStart && remote.isNotEmpty()) index + 1 else index
 }
 
-internal fun BranchRows.revealStart(row: Int): Int =
-    if (remote.isNotEmpty() && row == remoteStart + 1) remoteStart else row
+internal fun BranchRows.revealStart(row: Int): Int = when {
+    row == leading -> 0
+    remote.isNotEmpty() && row == leading + remoteStart + 1 -> row - 1
+    else -> row
+}
+
+private val BranchRows.leading: Int get() = if (current == null) 0 else 1
 
 private val BranchRows.remoteStart: Int get() = local.size + folders.size
 
 @Composable
-private fun Footer(item: BranchItem?) {
+private fun Footer(item: BranchItem?, inFolder: Boolean) {
     val secondary = JewelTheme.globalColors.text.disabled
-    val hint = remember(item) { hintTextOf(item) }
+    val hints = remember(item, inFolder) { listOfNotNull(hintFor(item), BACK_HINT.takeIf { inFolder }).map(::hintTextOf) }
     val location = remember(item) { (item as? BranchItem.Local)?.worktree?.let(FileUtil::getLocationRelativeToUserHome) }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = Dimens.TextInset, end = Dimens.TextInset),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.HintGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(hint, color = secondary, maxLines = 1)
+        for (hint in hints.ifEmpty { listOf("") }) Text(hint, color = secondary, maxLines = 1)
 
         location?.let {
-            Spacer(Modifier.width(Dimens.MetadataGap))
             Text(
                 text = it,
                 color = secondary,
@@ -212,8 +219,8 @@ private fun Footer(item: BranchItem?) {
     }
 }
 
-private fun hintTextOf(item: BranchItem?): String =
-    hintFor(item)?.let { "${KeymapUtil.getKeystrokeText(it.stroke)} ${GitMasterBundle.message(it.labelKey)}" }.orEmpty()
+private fun hintTextOf(hint: Hint): String =
+    "${KeymapUtil.getKeystrokeText(hint.stroke)} ${GitMasterBundle.message(hint.labelKey)}"
 
 @Composable
 private fun SectionHeader(text: String) {

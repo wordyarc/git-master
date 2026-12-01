@@ -11,7 +11,8 @@ The topmost section is published as the plugin's change notes.
 - <kbd>Enter</kbd> checks out the selected branch, and a remote branch is checked out as a new local branch.
 - A name that matches no branch can be created from the current branch and checked out right away.
 - A branch that is checked out in another worktree opens that worktree instead.
-- Rows mark favorite branches and branches with incoming or outgoing commits.
+- Rows mark favorite branches and branches with incoming or outgoing commits, and show how long ago the branch was last committed to.
 - The folders of a branch name are dimmed so that its last part stands out.
-- Beyond the seven most recent branches, three or more local branches that share a folder such as <code>feature/</code> collapse into one folder row; <kbd>Enter</kbd> lists the folder, <kbd>Esc</kbd> returns to it, and the IDE's <b>Group By Directory</b> option switches the folders off.
+- Beyond the seven most recent branches, three or more local branches that share a folder such as <code>feature/</code> collapse into one folder row; <kbd>Enter</kbd> or <kbd>Right</kbd> lists the folder, <kbd>Esc</kbd> or <kbd>Left</kbd> returns to it, and the IDE's <b>Group By Directory</b> option switches the folders off.
 - Typing a folder name such as <code>feature/</code> narrows the list to exactly that folder.
+- Searching for the current branch shows it as a row marked <i>current</i> instead of reporting no matches.

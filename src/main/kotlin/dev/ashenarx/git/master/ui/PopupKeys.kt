@@ -38,6 +38,8 @@ internal fun handleKeyEvent(
         Key.DirectionUp -> model.moveSelection(delta = -1)
         Key.PageDown -> model.moveSelectionByPage(delta = +keys.pageSize())
         Key.PageUp -> model.moveSelectionByPage(delta = -keys.pageSize())
+        Key.DirectionRight -> if (event.hasModifiers || !model.enterSelectedFolder()) return false
+        Key.DirectionLeft -> if (event.hasModifiers || !model.leaveFolder()) return false
         Key.Enter, Key.NumPadEnter -> model.selectedItem?.let { model.activate(it, onResult) }
         Key.Escape -> if (!model.clearQuery()) onClose()
         Key.Tab -> Unit
@@ -52,5 +54,7 @@ internal fun KeyEvent.matches(stroke: KeyStroke): Boolean =
         isCtrlPressed == stroke.has(InputEvent.CTRL_DOWN_MASK) &&
         isMetaPressed == stroke.has(InputEvent.META_DOWN_MASK) &&
         isShiftPressed == stroke.has(InputEvent.SHIFT_DOWN_MASK)
+
+private val KeyEvent.hasModifiers: Boolean get() = isAltPressed || isCtrlPressed || isMetaPressed || isShiftPressed
 
 private fun KeyStroke.has(mask: Int): Boolean = modifiers and mask != 0

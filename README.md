@@ -23,7 +23,8 @@ keyboard-layout correction.
 | <kbd>Up</kbd> / <kbd>Down</kbd>                                      | Move the selection                        |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                            | Move the selection by a page              |
 | <kbd>Enter</kbd> or a click                                          | Check out the selected branch             |
-| <kbd>Enter</kbd> or a click on a folder                              | List the branches in the folder           |
+| <kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder            | List the branches in the folder           |
+| <kbd>Left</kbd> in a folder                                          | Return to all branches                    |
 | <kbd>Esc</kbd>                                                       | Clear the search, then close the popup    |
 
 On macOS, the default shortcut is <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd>.
@@ -36,15 +37,19 @@ What <kbd>Enter</kbd> does depends on the selected row:
 - A branch that is checked out in another worktree opens that worktree instead.
 - A folder lists its branches.
 
+Each row shows how long ago the branch was last committed to, for example `2d` or `3w`. The branch you are on is not
+in the list, because there is nothing to switch to; searching for it shows it as a row marked *current*.
+
 ## Folders
 
 In a branch name such as `feature/login-form`, the folders are dimmed so that the last part stands out.
 
 The seven most recent branches are always listed in full. Below them, three or more local branches that share a
 first-level folder, for example `feature/`, `bugfix/` or `release/`, collapse into one folder row with the number of
-branches in it. <kbd>Enter</kbd> on a folder puts its name into the search field and lists its branches;
-<kbd>Esc</kbd> returns to the folder. Typing `feature/` by hand does the same, and anything typed after the slash
-filters inside the folder or names a new branch in it.
+branches in it. <kbd>Enter</kbd> or <kbd>Right</kbd> on a folder puts its name into the search field and lists its
+branches; <kbd>Esc</kbd> or <kbd>Left</kbd> returns to the folder. Typing `feature/` by hand does the same, and
+anything typed after the slash filters inside the folder or names a new branch in it. Once something is typed after
+the slash, <kbd>Left</kbd> moves the caret again.
 
 Folders follow the **Group By Directory** option of the IDE's Branches popup: with the option off, the list stays flat.
 

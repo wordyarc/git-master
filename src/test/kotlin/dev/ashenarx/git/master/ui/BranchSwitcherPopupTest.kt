@@ -6,6 +6,7 @@ import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.testFramework.common.ThreadLeakTracker
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
+import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.BranchRows
 import dev.ashenarx.git.master.model.Head
@@ -300,6 +301,16 @@ class BranchSwitcherPopupTest {
     }
 
     @Test
+    fun `the current branch row shifts the rows below it and is revealed with the first of them`() {
+        val rows = BranchRows(local = listOf(popupBranch), remote = listOf(formBranch), current = BranchItem.Current("main"))
+
+        assertEquals(1, rows.rowIndexOf(popupBranch.id))
+        assertEquals(3, rows.rowIndexOf(formBranch.id), "after the current row, one local row and the header")
+        assertEquals(0, rows.revealStart(1), "going back to the first match must not leave the current row scrolled away")
+        assertEquals(2, rows.revealStart(3))
+    }
+
+    @Test
     fun `folder rows follow the branches without a header of their own`() {
         val rows = BranchRows(local = listOf(popupBranch, loginBranch), folders = listOf(FEATURE_FOLDER))
 
@@ -365,6 +376,99 @@ class BranchSwitcherPopupTest {
     }
 
     @Test
+    fun `the arrows step into a folder and back, and the footer says how to get out`() {
+        runInEdtAndWait {
+            popup(foldedBranches()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionUp)
+                scene.frames()
+                assertFalse(scene.texts().any { it == "$ESCAPE all branches" }, "there is nothing to go back to yet")
+
+                assertTrue(scene.press(Key.DirectionRight))
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("feature/login"))
+                assertTrue(scene.texts().any { it == "$ESCAPE all branches" }, "expected the way back in ${scene.texts()}")
+                assertTrue(scene.texts().any { it == "$ENTER checkout" }, "the hint for the selected branch stays")
+
+                assertTrue(scene.press(Key.DirectionLeft))
+                scene.frames()
+
+                assertNull(scene.boundsOf("feature/login"))
+                assertTrue(scene.texts().any { it == "$ENTER show branches" }, "the folder is selected again: ${scene.texts()}")
+            }
+        }
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun `a row says how long ago the branch was last committed to`() {
+        val recent = local("feature/popup", lastCommit = NOW - 2 * DAY)
+        val stale = local("fix/login-redirect", lastCommit = NOW - 70 * DAY)
+        val unknown = local("spike")
+
+        runInEdtAndWait {
+            popup(branches(recent, stale, unknown, remote = listOf(remote("origin/feature/login-form", lastCommit = NOW - 3 * HOUR)))).use { scene ->
+                scene.frames()
+
+                assertEquals(checkNotNull(scene.boundsOf("feature/popup")).center.y, checkNotNull(scene.boundsOf("2d")).center.y, 2f)
+                assertEquals(checkNotNull(scene.boundsOf("fix/login-redirect")).center.y, checkNotNull(scene.boundsOf("2mo")).center.y, 2f)
+                assertTrue(scene.boundsOf("2d")!!.left > scene.boundsOf("feature/popup")!!.left, "the age trails the name")
+
+                scene.type("form")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("3h"), "a remote branch shows its age as well")
+            }
+        }
+    }
+
+    @Test
+    fun `searching for the current branch shows it as a row that cannot be acted on`() {
+        runInEdtAndWait {
+            popup(threeBranches()).use { scene ->
+                scene.frames()
+
+                scene.type("main")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("current"), "the branch exists, it is just the one checked out")
+                assertNull(scene.boundsOf("No matching branches"))
+                assertFalse(scene.texts().any { ENTER in it }, "there is nothing for Enter to act on: ${scene.texts()}")
+
+                scene.click("current")
+                scene.press(Key.Enter)
+                scene.frames()
+            }
+        }
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun `the current branch row leads the matches without taking the selection`() {
+        runInEdtAndWait {
+            popup(branches(local("maintenance"), local("domain"))).use { scene ->
+                scene.frames()
+
+                scene.type("main")
+                scene.frames()
+
+                val current = checkNotNull(scene.boundsOf("current"))
+                val match = checkNotNull(scene.boundsOf("maintenance"))
+                assertTrue(current.bottom <= match.top + 1, "where you are comes before where you can go")
+
+                scene.press(Key.Enter)
+            }
+        }
+
+        assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Checkout(local("maintenance"))), outcomes)
+    }
+
+    @Test
     fun `a click opens a folder`() {
         runInEdtAndWait {
             popup(foldedBranches()).use { scene ->
@@ -383,7 +487,7 @@ class BranchSwitcherPopupTest {
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
     private fun popup(branches: BranchList): PopupScene {
-        val model = BranchSwitcherModel(scope, FakeBranchActions(branches), uiContext = Dispatchers.Unconfined)
+        val model = BranchSwitcherModel(scope, FakeBranchActions(branches), uiContext = Dispatchers.Unconfined, openedAt = NOW)
         model.load()
 
         return PopupScene {
@@ -398,5 +502,10 @@ class BranchSwitcherPopupTest {
 
     private companion object {
         val ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))
+        val ESCAPE: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
+
+        const val NOW = 1_800_000_000L
+        const val HOUR = 3600L
+        const val DAY = 24 * HOUR
     }
 }

@@ -39,6 +39,7 @@ internal class BranchSwitcherModel(
     private val actions: BranchActions,
     // any(): the popup blocks the default modality.
     private val uiContext: CoroutineContext = Dispatchers.EDT + ModalityState.any().asContextElement(),
+    val openedAt: Long = System.currentTimeMillis() / MILLIS_IN_SECOND,
 ) {
 
     val queryState = TextFieldState()
@@ -64,6 +65,8 @@ internal class BranchSwitcherModel(
     val selectedId: String? by derivedStateOf { resolveSelection(rows.all, query, choice, ranking.top) }
 
     val selectedItem: BranchItem? by derivedStateOf { rows.all.firstOrNull { it.id == selectedId } }
+
+    val folder: String? by derivedStateOf { ranking.folder }
 
     fun load() {
         branches = actions.snapshot()
@@ -101,7 +104,23 @@ internal class BranchSwitcherModel(
         when (item) {
             is BranchItem.Folder -> queryState.setTextAndPlaceCursorAtEnd(item.name)
             is BranchItem.Switchable -> onResult(SwitchOutcome.of(item))
+            is BranchItem.Current -> Unit
         }
+    }
+
+    fun enterSelectedFolder(): Boolean {
+        val selected = selectedItem as? BranchItem.Folder ?: return false
+
+        queryState.setTextAndPlaceCursorAtEnd(selected.name)
+        return true
+    }
+
+    fun leaveFolder(): Boolean {
+        val caret = queryState.selection
+        val caretAtEnd = caret.collapsed && caret.end == queryState.text.length
+        if (folder == null || query.trim() != folder || !caretAtEnd) return false
+
+        return clearQuery()
     }
 
     fun clearQuery(): Boolean {
@@ -126,3 +145,5 @@ internal class BranchSwitcherModel(
         withContext(uiContext) { branches = loaded }
     }
 }
+
+private const val MILLIS_IN_SECOND = 1000

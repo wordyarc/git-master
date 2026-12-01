@@ -6,7 +6,10 @@ import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.junit5.TestApplication
+import dev.ashenarx.git.master.model.Age
+import dev.ashenarx.git.master.model.AgeUnit
 import dev.ashenarx.git.master.ui.HINT_LABEL_KEYS
+import dev.ashenarx.git.master.ui.ageText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -88,6 +91,7 @@ class PluginRuntimeTest {
             "popup.head.merging",
             "popup.head.cherry.picking",
             "popup.head.reverting",
+            "popup.current",
         ) + HINT_LABEL_KEYS
 
         for (key in keys) {
@@ -97,6 +101,11 @@ class PluginRuntimeTest {
         assertEquals("Create branch “hotfix”", GitMasterBundle.message("popup.new.branch", "hotfix"))
         assertEquals("from main", GitMasterBundle.message("popup.new.branch.base", "main"))
         assertEquals("3 branches", GitMasterBundle.message("popup.folder.size", 3))
+        assertEquals("Last commit Yesterday", GitMasterBundle.message("popup.age.description", "Yesterday"))
+        assertEquals(
+            listOf("now", "5m", "5h", "5d", "5w", "5mo", "5y"),
+            (listOf(null) + AgeUnit.entries.map { Age(5, it) }).map(::ageText),
+        )
     }
 
     private fun shortcutsIn(keymap: String): List<KeyStroke> =

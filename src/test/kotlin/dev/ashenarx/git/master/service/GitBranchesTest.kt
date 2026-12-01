@@ -46,6 +46,18 @@ class GitBranchesTest {
     }
 
     @Test
+    fun `local and remote branches carry the time of their last commit`() = timeoutRunBlocking(TIMEOUT) {
+        val list = sandbox.branches.collect()
+        val initial = git(sandbox.root, "log", "-1", "--format=%ct", "main").trim().toLong()
+        val later = git(sandbox.root, "log", "-1", "--format=%ct", "untouched").trim().toLong()
+        check(later > initial) { "the fixture needs two commit times to tell apart" }
+
+        assertEquals(initial, list.local.single { it.name == "alpha" }.lastCommit)
+        assertEquals(later, list.local.single { it.name == "untouched" }.lastCommit)
+        assertEquals(initial, list.remote.single().lastCommit, "origin/fix points at the first commit")
+    }
+
+    @Test
     fun `the list is grouped the way the IDE groups branches`() {
         val settings = GitVcsSettings.getInstance(sandbox.project)
         assertTrue(sandbox.branches.snapshot().grouped, "Group By Directory is on unless the user turns it off")
@@ -84,7 +96,8 @@ class GitBranchesTest {
     fun `remote branches leave out the ones already checked out locally and the remote HEAD`() = timeoutRunBlocking(TIMEOUT) {
         val list = sandbox.branches.collect()
 
-        assertEquals(listOf(BranchItem.Remote("origin/fix", remote = "origin")), list.remote)
+        assertEquals(listOf("origin/fix"), list.remote.map { it.name })
+        assertEquals("fix", list.remote.single().localName)
     }
 
     @Test

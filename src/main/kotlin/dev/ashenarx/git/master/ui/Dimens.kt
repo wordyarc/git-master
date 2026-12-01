@@ -8,6 +8,7 @@ internal object Dimens {
     val IconGap = 6.dp
     val MetadataGap = 8.dp
     val BadgeGap = 4.dp
+    val HintGap = 16.dp
 
     val MaxWorktreeWidth = 160.dp
 

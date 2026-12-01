@@ -85,8 +85,7 @@ class PopupKeysTest {
 
     @Test
     fun `enter on a folder opens it and switches nothing`() {
-        val folded = BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined)
-        folded.load()
+        val folded = foldedModel()
         folded.select(FEATURE_FOLDER.id)
 
         assertTrue(handle(event(Key.Enter), folded))
@@ -94,6 +93,47 @@ class PopupKeysTest {
         assertEquals("feature/", folded.query)
         assertEquals(emptyList<SwitchOutcome>(), outcomes)
         assertEquals(0, closed, "the popup stays open on the folder's branches")
+    }
+
+    @Test
+    fun `the right arrow steps into a folder and the left arrow steps back out`() {
+        val folded = foldedModel()
+        folded.select(FEATURE_FOLDER.id)
+
+        assertTrue(handle(event(Key.DirectionRight), folded))
+        assertEquals("feature/", folded.query)
+
+        assertTrue(handle(event(Key.DirectionLeft), folded))
+        assertEquals("", folded.query)
+        assertEquals(FEATURE_FOLDER.id, folded.selectedId)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun `the arrows stay with the search field wherever there is no folder to step into or out of`() {
+        val folded = foldedModel()
+
+        assertFalse(handle(event(Key.DirectionRight), folded), "a branch is selected")
+        assertFalse(handle(event(Key.DirectionLeft), folded), "the list of all branches is the top level")
+
+        folded.queryState.setTextAndPlaceCursorAtEnd("feature/log")
+        assertFalse(handle(event(Key.DirectionLeft), folded), "the caret moves through the typed text")
+        assertEquals("feature/log", folded.query)
+    }
+
+    @Test
+    fun `arrows held with a modifier are text editing keys`() {
+        val folded = foldedModel()
+        folded.select(FEATURE_FOLDER.id)
+
+        assertFalse(handle(event(Key.DirectionRight, shift = true), folded))
+        assertEquals("", folded.query)
+
+        folded.queryState.setTextAndPlaceCursorAtEnd("feature/")
+        assertFalse(handle(event(Key.DirectionLeft, shift = true), folded), "Shift+Left selects text")
+        assertFalse(handle(event(Key.DirectionLeft, alt = true), folded), "Alt+Left jumps over a word")
+        assertEquals("feature/", folded.query)
     }
 
     @Test
@@ -180,6 +220,9 @@ class PopupKeysTest {
 
         assertEquals(0, closed)
     }
+
+    private fun foldedModel(): BranchSwitcherModel =
+        BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined).also { it.load() }
 
     private fun press(key: Key, type: KeyEventType = KeyEventType.KeyDown): Boolean = handle(event(key, type))
 

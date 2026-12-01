@@ -1,6 +1,7 @@
 package dev.ashenarx.git.master.ui
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.text.TextRange
 import com.intellij.testFramework.common.timeoutRunBlocking
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
@@ -201,6 +202,70 @@ class BranchSwitcherModelTest {
         model.clearQuery()
 
         assertEquals("local:task-1", model.selectedId)
+    }
+
+    @Test
+    fun `entering works on a selected folder only`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+
+        assertFalse(model.enterSelectedFolder(), "a branch is selected, there is nothing to step into")
+        assertEquals("", model.query)
+
+        model.select(FEATURE_FOLDER.id)
+
+        assertTrue(model.enterSelectedFolder())
+        assertEquals("feature/", model.query)
+        assertEquals("feature/", model.folder)
+    }
+
+    @Test
+    fun `leaving works only while the search holds nothing but the folder`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+        assertFalse(model.leaveFolder(), "the list of all branches has nothing to step out of")
+
+        model.queryState.setTextAndPlaceCursorAtEnd("feature/log")
+        assertFalse(model.leaveFolder(), "text after the folder is being edited")
+        assertEquals("feature/log", model.query)
+
+        model.queryState.setTextAndPlaceCursorAtEnd("spike")
+        assertFalse(model.leaveFolder(), "a plain search is not a folder")
+
+        model.queryState.setTextAndPlaceCursorAtEnd("feature/")
+        assertTrue(model.leaveFolder())
+        assertEquals("", model.query)
+        assertEquals(FEATURE_FOLDER.id, model.selectedId)
+    }
+
+    @Test
+    fun `leaving waits until the caret is back at the end of the folder name`() = timeoutRunBlocking {
+        val model = modelOver(foldedBranches())
+        model.queryState.setTextAndPlaceCursorAtEnd("feature/")
+        model.queryState.edit { selection = TextRange(3) }
+
+        assertFalse(model.leaveFolder(), "the caret is inside the name, the arrow has to move it")
+        assertEquals("feature/", model.query)
+    }
+
+    @Test
+    fun `searching for the current branch finds it without selecting anything`() = timeoutRunBlocking {
+        val model = modelOver(list)
+
+        model.queryState.setTextAndPlaceCursorAtEnd("main")
+
+        assertEquals(BranchItem.Current("main"), model.rows.current)
+        assertNull(model.selectedId, "Enter must have nothing to act on")
+        assertFalse(model.rows.isEmpty, "the popup must not say that nothing matches")
+    }
+
+    @Test
+    fun `activating the current branch does nothing`() = timeoutRunBlocking {
+        val model = modelOver(list)
+        val outcomes = mutableListOf<SwitchOutcome>()
+
+        model.activate(BranchItem.Current("main"), outcomes::add)
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+        assertEquals("", model.query)
     }
 
     private fun modelOver(branches: BranchList): BranchSwitcherModel = modelOver(FakeBranchActions(branches))

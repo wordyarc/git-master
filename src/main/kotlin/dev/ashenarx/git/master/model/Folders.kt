@@ -24,7 +24,7 @@ internal fun BranchList.overview(): BranchRows {
     return BranchRows(
         local = local.take(RECENT_LIMIT) + rest.filterNot { folderOf(it.name) in folded },
         folders = folded.sortedWith(String.CASE_INSENSITIVE_ORDER).map { folder ->
-            BranchItem.Folder(folder, size = local.count { it.name.startsWith(folder) })
+            BranchItem.Folder(folder, size = (local.map { it.name } + listOfNotNull(head?.name)).count { it.startsWith(folder) })
         },
     )
 }

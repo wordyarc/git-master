@@ -34,7 +34,6 @@ fun branchListOf(
     local: Collection<BranchItem.Local>,
     remote: Collection<BranchItem.Remote>,
     recent: List<String>,
-    committed: Map<String, Long> = emptyMap(),
     grouped: Boolean = true,
 ): BranchList {
     val recency = recent.distinct().withIndex().associate { (index, name) -> name to index }
@@ -46,7 +45,7 @@ fun branchListOf(
             .filterNot { it.name == current }
             .sortedWith(
                 compareBy<BranchItem.Local> { recency[it.name] ?: Int.MAX_VALUE }
-                    .thenByDescending { committed[it.name] ?: Long.MIN_VALUE }
+                    .thenByDescending { it.lastCommit ?: Long.MIN_VALUE }
                     .thenByDescending { it.isFavorite }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
             ),
@@ -62,19 +61,26 @@ data class BranchRows(
     val folders: List<BranchItem.Folder> = emptyList(),
     val remote: List<BranchItem.Remote> = emptyList(),
     val new: BranchItem.New? = null,
+    val current: BranchItem.Current? = null,
 ) {
     val all: List<BranchItem> = local + folders + remote + listOfNotNull(new)
 
-    val isEmpty: Boolean get() = all.isEmpty()
+    val isEmpty: Boolean get() = all.isEmpty() && current == null
 }
 
-internal class Ranking(val rows: BranchRows, val highlights: Map<String, List<IntRange>>, val top: BranchItem?)
+internal class Ranking(
+    val rows: BranchRows,
+    val highlights: Map<String, List<IntRange>>,
+    val top: BranchItem?,
+    val folder: String? = null,
+)
 
 internal fun BranchList.matching(query: String, newName: String?): Ranking {
     val text = query.trim()
     if (text.isEmpty()) return Ranking(overview(), emptyMap(), top = null)
 
-    val scope = folderOf(text)?.takeIf { hasFolder(it) }.orEmpty()
+    val folder = folderOf(text)?.takeIf { hasFolder(it) }
+    val scope = folder.orEmpty()
     val matcher = text.removePrefix(scope).takeUnless { it.isBlank() }?.let(::BranchMatcher)
     val highlights = HashMap<String, List<IntRange>>()
     val degrees = HashMap<String, Int>()
@@ -90,17 +96,21 @@ internal fun BranchList.matching(query: String, newName: String?): Ranking {
 
     val matchedLocal = local.ranked { it.name }
     val matchedRemote = remote.ranked { it.localName }
+    val current = listOfNotNull(head?.let { BranchItem.Current(it.name) }).ranked { it.name }.firstOrNull()
     val new = newName?.takeUnless { isTaken(it) }?.let { BranchItem.New(it, base = head?.name) }
 
     return Ranking(
-        rows = BranchRows(local = matchedLocal, remote = matchedRemote, new = new),
+        rows = BranchRows(local = matchedLocal, remote = matchedRemote, new = new, current = current),
         highlights = highlights,
         top = listOfNotNull(matchedLocal.firstOrNull(), matchedRemote.firstOrNull()).maxByOrNull { degrees.getValue(it.id) },
+        folder = folder,
     )
 }
 
 private fun BranchList.hasFolder(folder: String): Boolean =
-    local.any { it.name.startsWith(folder) } || remote.any { it.localName.startsWith(folder) }
+    head?.name?.startsWith(folder) == true ||
+        local.any { it.name.startsWith(folder) } ||
+        remote.any { it.localName.startsWith(folder) }
 
 private fun BranchList.isTaken(name: String): Boolean =
     head?.name?.clashesWith(name) == true || local.any { it.name clashesWith name } || remote.any { it.localName == name }
