@@ -1,0 +1,201 @@
+package dev.ashenarx.git.master.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.intellij.ui.Gray
+import com.intellij.ui.JBColor
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
+import dev.ashenarx.git.master.GitMasterBundle
+import dev.ashenarx.git.master.model.BranchItem
+import org.jetbrains.jewel.bridge.toComposeColor
+import org.jetbrains.jewel.foundation.theme.JewelTheme
+import org.jetbrains.jewel.ui.component.Icon
+import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.icon.IconKey
+import org.jetbrains.jewel.ui.icons.AllIconsKeys
+import org.jetbrains.jewel.ui.theme.simpleListItemStyle
+
+private const val INCOMING_MARK = "↓"
+
+private const val OUTGOING_MARK = "↑"
+
+@Immutable
+internal class RowColors(
+    val selectedBackground: Color,
+    val selectedContent: Color,
+    val hoverBackground: Color,
+    val matchBackground: Color,
+    val matchContent: Color,
+) {
+    companion object {
+        fun fromTheme(): RowColors = RowColors(
+            selectedBackground = JBUI.CurrentTheme.List.Selection.background(true).toComposeColor(),
+            selectedContent = JBUI.CurrentTheme.List.Selection.foreground(true).toComposeColor(),
+            hoverBackground = JBUI.CurrentTheme.List.Hover.background(true).toComposeColor(),
+            matchBackground = UIUtil.getSearchMatchGradientStartColor().toComposeColor(),
+            matchContent = JBColor(Gray._50, Gray._0).toComposeColor(),
+        )
+    }
+}
+
+@Composable
+internal fun BranchRow(
+    item: BranchItem,
+    highlights: List<IntRange>,
+    isSelected: Boolean,
+    colors: RowColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = JewelTheme.simpleListItemStyle
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    val background = when {
+        isSelected -> colors.selectedBackground
+        isHovered -> colors.hoverBackground
+        else -> Color.Transparent
+    }
+    val primary = if (isSelected) colors.selectedContent else Color.Unspecified
+    val secondary = with(JewelTheme.globalColors.text) { if (isSelected) disabledSelected else disabled }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(JewelTheme.globalMetrics.rowHeight)
+            .padding(style.metrics.outerPadding)
+            .background(background, RoundedCornerShape(style.metrics.selectionBackgroundCornerSize))
+            .semantics(mergeDescendants = true) { selected = isSelected }
+            .hoverable(interactionSource)
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(style.metrics.innerPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(key = iconOf(item), contentDescription = iconDescriptionOf(item))
+        Spacer(Modifier.width(Dimens.IconGap))
+
+        when (item) {
+            is BranchItem.New -> NewBranchLabel(item, primary, secondary, Modifier.weight(1f))
+
+            is BranchItem.Local -> {
+                BranchName(item.name, highlights, primary, colors, Modifier.weight(1f))
+                LocalMetadata(item, secondary)
+            }
+
+            is BranchItem.Remote -> BranchName(item.name, highlights, primary, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun BranchName(name: String, highlights: List<IntRange>, color: Color, colors: RowColors, modifier: Modifier) {
+    Text(
+        text = remember(name, highlights, colors) { name.highlighted(highlights, colors) },
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.StartEllipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun NewBranchLabel(item: BranchItem.New, primary: Color, secondary: Color, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = GitMasterBundle.message("popup.new.branch", item.name),
+            color = primary,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+
+        item.base?.let { base ->
+            Spacer(Modifier.width(Dimens.MetadataGap))
+            Text(GitMasterBundle.message("popup.new.branch.base", base), color = secondary, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun LocalMetadata(item: BranchItem.Local, color: Color) {
+    if (!item.hasIncoming && !item.hasOutgoing && item.worktree == null) return
+
+    Spacer(Modifier.width(Dimens.MetadataGap))
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SyncMarks(item.hasIncoming, item.hasOutgoing, color)
+
+        item.worktree?.let { path ->
+            Icon(key = BranchIcons.Worktree, contentDescription = GitMasterBundle.message("popup.worktree"))
+            Text(
+                text = path.substringAfterLast('/'),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                modifier = Modifier.widthIn(max = Dimens.MaxWorktreeWidth),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SyncMarks(hasIncoming: Boolean, hasOutgoing: Boolean, color: Color) {
+    if (hasIncoming) SyncMark(INCOMING_MARK, GitMasterBundle.message("popup.incoming"), color)
+    if (hasOutgoing) SyncMark(OUTGOING_MARK, GitMasterBundle.message("popup.outgoing"), color)
+}
+
+@Composable
+private fun SyncMark(mark: String, description: String, color: Color) {
+    Text(mark, color = color, maxLines = 1, modifier = Modifier.semantics { contentDescription = description })
+}
+
+private fun iconOf(item: BranchItem): IconKey = when (item) {
+    is BranchItem.Local -> if (item.isFavorite) AllIconsKeys.Nodes.Favorite else AllIconsKeys.Vcs.BranchNode
+    is BranchItem.Remote -> AllIconsKeys.Vcs.BranchNode
+    is BranchItem.New -> AllIconsKeys.General.Add
+}
+
+private fun iconDescriptionOf(item: BranchItem): String? =
+    if (item is BranchItem.Local && item.isFavorite) GitMasterBundle.message("popup.favorite") else null
+
+private fun String.highlighted(ranges: List<IntRange>, colors: RowColors): AnnotatedString {
+    if (ranges.isEmpty()) return AnnotatedString(this)
+
+    val span = SpanStyle(color = colors.matchContent, background = colors.matchBackground, fontWeight = FontWeight.Bold)
+    return buildAnnotatedString {
+        append(this@highlighted)
+        ranges.forEach { addStyle(span, it.first, it.last + 1) }
+    }
+}

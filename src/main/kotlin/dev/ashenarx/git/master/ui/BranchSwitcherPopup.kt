@@ -1,0 +1,226 @@
+package dev.ashenarx.git.master.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.openapi.util.io.FileUtil
+import dev.ashenarx.git.master.GitMasterBundle
+import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.BranchRows
+import dev.ashenarx.git.master.model.Head
+import dev.ashenarx.git.master.model.HeadState
+import dev.ashenarx.git.master.model.SwitchOutcome
+import org.jetbrains.jewel.foundation.theme.JewelTheme
+import org.jetbrains.jewel.ui.component.Icon
+import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.TextField
+import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
+import org.jetbrains.jewel.ui.icons.AllIconsKeys
+import javax.swing.KeyStroke
+
+private const val REMOTE_HEADER_KEY = "header:remote"
+
+@Composable
+internal fun BranchSwitcherPopup(
+    model: BranchSwitcherModel,
+    toggle: List<KeyStroke>,
+    onClose: () -> Unit,
+    onResult: (SwitchOutcome) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val keys = remember(toggle, listState) { PopupKeys(toggle = toggle, pageSize = { listState.pageSize() }) }
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = Dimens.PopupPaddingHorizontal, vertical = Dimens.PopupPaddingVertical)
+            .onPreviewKeyEvent { event -> handleKeyEvent(event, model, keys, onClose, onResult) },
+    ) {
+        model.branches.head?.let { head ->
+            HeadLine(head)
+            Spacer(Modifier.height(Dimens.SectionSpacing))
+        }
+
+        TextField(
+            state = model.queryState,
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            placeholder = { Text(GitMasterBundle.message("popup.search.placeholder")) },
+        )
+
+        Spacer(Modifier.height(Dimens.SectionSpacing))
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (model.rows.isEmpty) {
+                CenteredMessage(GitMasterBundle.message(if (model.query.isBlank()) "popup.empty" else "popup.no.matches"))
+            } else {
+                BranchRowList(model = model, listState = listState, onResult = onResult)
+            }
+        }
+
+        Footer(model.selectedItem)
+    }
+}
+
+@Composable
+private fun HeadLine(head: Head) {
+    val secondary = JewelTheme.globalColors.text.disabled
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.TextInset),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(key = AllIconsKeys.Vcs.Branch, contentDescription = null)
+        Text(head.name, maxLines = 1, overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f, fill = false))
+        SyncMarks(head.hasIncoming, head.hasOutgoing, secondary)
+        stateLabelOf(head.state)?.let { Text(it, color = secondary, maxLines = 1) }
+
+        head.repository?.let { repository ->
+            Spacer(Modifier.weight(1f))
+            Text(repository, color = secondary, maxLines = 1)
+        }
+    }
+}
+
+private fun stateLabelOf(state: HeadState): String? = when (state) {
+    HeadState.BRANCH -> null
+    HeadState.DETACHED -> GitMasterBundle.message("popup.head.detached")
+    HeadState.REBASING -> GitMasterBundle.message("popup.head.rebasing")
+    HeadState.MERGING -> GitMasterBundle.message("popup.head.merging")
+    HeadState.CHERRY_PICKING -> GitMasterBundle.message("popup.head.cherry.picking")
+    HeadState.REVERTING -> GitMasterBundle.message("popup.head.reverting")
+}
+
+@Composable
+private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, onResult: (SwitchOutcome) -> Unit) {
+    val rows = model.rows
+    val selectedId = model.selectedId
+    val selectedRow = rows.rowIndexOf(selectedId)
+    val colors = remember { RowColors.fromTheme() }
+
+    LaunchedEffect(selectedRow, rows) {
+        if (selectedRow < 0) return@LaunchedEffect
+
+        withFrameNanos { }
+        listState.reveal(first = rows.revealStart(selectedRow), last = selectedRow)
+    }
+
+    val context = RowContext(model.highlights, selectedId, colors, onResult)
+
+    VerticallyScrollableContainer(scrollState = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            branchRows(rows.local, context)
+
+            if (rows.remote.isNotEmpty()) {
+                item(key = REMOTE_HEADER_KEY) { SectionHeader(GitMasterBundle.message("popup.section.remote")) }
+
+                branchRows(rows.remote, context)
+            }
+
+            branchRows(listOfNotNull(rows.new), context)
+        }
+    }
+}
+
+private class RowContext(
+    val highlights: Map<String, List<IntRange>>,
+    val selectedId: String?,
+    val colors: RowColors,
+    val onResult: (SwitchOutcome) -> Unit,
+)
+
+private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContext) {
+    items(items, key = { it.id }) { item ->
+        BranchRow(
+            item = item,
+            highlights = context.highlights[item.id].orEmpty(),
+            isSelected = item.id == context.selectedId,
+            colors = context.colors,
+            onClick = { context.onResult(SwitchOutcome.of(item)) },
+        )
+    }
+}
+
+internal fun BranchRows.rowIndexOf(id: String?): Int {
+    if (id == null) return -1
+
+    val index = all.indexOfFirst { it.id == id }
+    if (index < 0) return -1
+
+    return if (index >= local.size && remote.isNotEmpty()) index + 1 else index
+}
+
+internal fun BranchRows.revealStart(row: Int): Int =
+    if (remote.isNotEmpty() && row == local.size + 1) local.size else row
+
+@Composable
+private fun Footer(item: BranchItem?) {
+    val secondary = JewelTheme.globalColors.text.disabled
+    val hint = remember(item) { hintTextOf(item) }
+    val location = remember(item) { (item as? BranchItem.Local)?.worktree?.let(FileUtil::getLocationRelativeToUserHome) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = Dimens.TextInset, end = Dimens.TextInset),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(hint, color = secondary, maxLines = 1)
+
+        location?.let {
+            Spacer(Modifier.width(Dimens.MetadataGap))
+            Text(
+                text = it,
+                color = secondary,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+private fun hintTextOf(item: BranchItem?): String =
+    hintFor(item)?.let { "${KeymapUtil.getKeystrokeText(it.stroke)} ${GitMasterBundle.message(it.labelKey)}" }.orEmpty()
+
+@Composable
+private fun SectionHeader(text: String) {
+    Column {
+        Spacer(Modifier.height(Dimens.SectionSpacing))
+        Text(text, color = JewelTheme.globalColors.text.disabled, modifier = Modifier.padding(horizontal = Dimens.TextInset))
+        Spacer(Modifier.height(Dimens.BadgeGap))
+    }
+}
+
+@Composable
+private fun CenteredMessage(text: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.SectionSpacing), contentAlignment = Alignment.Center) {
+        Text(text, color = JewelTheme.globalColors.text.disabled, textAlign = TextAlign.Center)
+    }
+}

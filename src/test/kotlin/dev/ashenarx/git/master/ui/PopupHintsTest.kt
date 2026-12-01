@@ -1,0 +1,34 @@
+package dev.ashenarx.git.master.ui
+
+import dev.ashenarx.git.master.model.BranchItem
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class PopupHintsTest {
+
+    @Test
+    fun `each kind of row says what enter does to it`() {
+        assertEquals("popup.hint.checkout", hintFor(local("feature"))?.labelKey)
+        assertEquals("popup.hint.worktree", hintFor(local("feature", worktree = "/work/repo-feature"))?.labelKey)
+        assertEquals("popup.hint.track", hintFor(remote("origin/feature"))?.labelKey)
+        assertEquals("popup.hint.create", hintFor(BranchItem.New("feature", base = "main"))?.labelKey)
+    }
+
+    @Test
+    fun `nothing selected shows no hint`() {
+        assertNull(hintFor(null))
+    }
+
+    @Test
+    fun `every hint the popup can show is listed for the bundle check`() {
+        val shown = listOf(
+            local("feature"),
+            local("feature", worktree = "/work/repo-feature"),
+            remote("origin/feature"),
+            BranchItem.New("feature", base = "main"),
+        ).mapNotNull { hintFor(it)?.labelKey }
+
+        assertEquals(HINT_LABEL_KEYS, shown)
+    }
+}

@@ -1,0 +1,147 @@
+package dev.ashenarx.git.master.service
+
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.Head
+import dev.ashenarx.git.master.model.SwitchOutcome
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.time.Duration.Companion.seconds
+
+@TestApplication
+class GitBranchesTest {
+
+    private val sandboxFixture = gitSandboxFixture()
+
+    private val sandbox get() = sandboxFixture.get()
+
+    @Test
+    fun `a project with a Git root has branches to switch`() {
+        assertTrue(GitBranches.isAvailable(sandbox.project))
+    }
+
+    @Test
+    fun `local branches are collected from the most recently checked out`() = timeoutRunBlocking(TIMEOUT) {
+        val list = sandbox.branches.collect()
+
+        assertEquals(Head("main"), list.head)
+        assertEquals(
+            listOf("beta", "alpha", "parked", "untouched"),
+            list.local.map { it.name },
+            "main was reached from beta, and beta from alpha; the other two were never checked out here",
+        )
+    }
+
+    @Test
+    fun `the list shown first already knows the previous branch`() {
+        val list = sandbox.branches.snapshot()
+
+        assertEquals("beta", list.local.first().name, "Enter right after opening must not wait for git")
+        assertEquals(setOf("alpha", "beta", "parked", "untouched"), list.local.map { it.name }.toSet())
+    }
+
+    @Test
+    fun `remote branches leave out the ones already checked out locally and the remote HEAD`() = timeoutRunBlocking(TIMEOUT) {
+        val list = sandbox.branches.collect()
+
+        assertEquals(listOf(BranchItem.Remote("origin/fix", remote = "origin")), list.remote)
+    }
+
+    @Test
+    fun `a branch held by another worktree carries the path of that worktree`() = timeoutRunBlocking(TIMEOUT) {
+        val expected = sandbox.root.resolveSibling(WORKTREE_DIRECTORY).toRealPath().invariantSeparatorsPathString
+
+        var worktree = worktreeOf("parked")
+        while (worktree == null) {
+            delay(50)
+            worktree = worktreeOf("parked")
+        }
+
+        assertEquals(expected, Path.of(worktree).toRealPath().invariantSeparatorsPathString)
+        assertNull(worktreeOf("alpha"), "alpha is free to check out here")
+    }
+
+    @Test
+    fun `checking out a local branch switches the repository to it`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Checkout(BranchItem.Local("alpha")))
+
+        sandbox.awaitBranch("alpha")
+        assertEquals("alpha", git(sandbox.root, "branch", "--show-current").trim())
+    }
+
+    @Test
+    fun `after a checkout the branch left behind becomes the previous one`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Checkout(BranchItem.Local("untouched")))
+        sandbox.awaitBranch("untouched")
+
+        val list = sandbox.branches.collect()
+
+        assertEquals(listOf("main", "beta", "alpha", "parked"), list.local.map { it.name })
+    }
+
+    @Test
+    fun `checking out a remote branch creates a local branch that tracks it`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Track(BranchItem.Remote("origin/fix", remote = "origin")))
+
+        sandbox.awaitBranch("fix")
+        assertEquals("origin/fix", git(sandbox.root, "rev-parse", "--abbrev-ref", "fix@{upstream}").trim())
+    }
+
+    @Test
+    fun `creating a branch starts it from the current one and switches to it`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Create("feature/new"))
+
+        sandbox.awaitBranch("feature/new")
+        assertEquals(
+            git(sandbox.root, "rev-parse", "main").trim(),
+            git(sandbox.root, "rev-parse", "feature/new").trim(),
+        )
+    }
+
+    @Test
+    fun `a repository change reaches the listener`(@TestDisposable disposable: Disposable) = timeoutRunBlocking(TIMEOUT) {
+        val changed = CompletableDeferred<Unit>()
+        sandbox.branches.onChange(disposable) { changed.complete(Unit) }
+
+        sandbox.branches.perform(SwitchOutcome.Checkout(BranchItem.Local("alpha")))
+
+        changed.await()
+    }
+
+    @Test
+    fun `a typed name is cleaned up into a branch name the way the IDE does it`() {
+        val branches = sandbox.branches
+
+        val name = branches.newBranchName("  fix login  ")
+
+        assertNotNull(name)
+        assertTrue(' ' !in name!! && name.startsWith("fix") && name.endsWith("login"), "got '$name'")
+        assertEquals("feature/popup", branches.newBranchName("feature/popup"))
+    }
+
+    @Test
+    fun `text that cannot become a branch name is not offered`() {
+        val branches = sandbox.branches
+
+        assertNull(branches.newBranchName(""))
+        assertNull(branches.newBranchName("   "))
+        assertNull(branches.newBranchName("~^:"), "nothing is left once the forbidden characters are dropped")
+    }
+
+    private suspend fun worktreeOf(branch: String): String? =
+        sandbox.branches.collect().local.single { it.name == branch }.worktree
+
+    private companion object {
+        val TIMEOUT = 60.seconds
+    }
+}

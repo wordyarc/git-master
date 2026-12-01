@@ -4,8 +4,51 @@
     <vendor email="ashenarx@gmail.com" url="https://github.com/WordyArc">ashenarx</vendor>
 
     <description><![CDATA[
-        Git workflow tools for IntelliJ IDEA and other IntelliJ-based IDEs.
+        Switch Git branches from a compact keyboard-driven popup.<br/>
+        <br/>
+        Press <kbd>Ctrl+Alt+`</kbd> (<kbd>Ctrl+Shift+`</kbd> on macOS) to open the popup, and again to close it.
+        Local branches are listed from the most recently checked out, and the previous branch is selected, so the
+        shortcut followed by <kbd>Enter</kbd> switches back to it. Type to filter local and remote branches by
+        name. Search tolerates common typos and supports keyboard-layout correction.<br/>
+        <br/>
+        <b>Shortcuts</b>
+        <ul>
+            <li><kbd>Up</kbd> / <kbd>Down</kbd>, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> — move the selection</li>
+            <li><kbd>Enter</kbd> or a click — check out the selected branch</li>
+            <li><kbd>Esc</kbd> — clear the search, then close the popup</li>
+        </ul>
+        <kbd>Enter</kbd> on a remote branch checks it out as a new local branch. A name that matches no branch
+        can be created from the current branch and checked out right away. A branch that is checked out in
+        another worktree opens that worktree instead.<br/>
+        <br/>
+        Checkouts go through the IDE's own Git integration, so Smart Checkout, notifications and rollback work
+        as they do for the built-in Branches popup.<br/>
+        <br/>
+        The shortcut can be changed under <b>Settings | Keymap</b> by searching for <b>Switch Branch</b>. The
+        action is also available from the <b>Git</b> menu.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+    <depends>Git4Idea</depends>
+
+    <dependencies>
+        <module name="intellij.platform.compose"/>
+        <module name="intellij.platform.frontend"/>
+        <module name="intellij.platform.vcs.dvcs"/>
+        <module name="intellij.platform.vcs.dvcs.impl"/>
+    </dependencies>
+
+    <resource-bundle>messages.GitMasterBundle</resource-bundle>
+
+    <actions>
+        <action id="GitMaster.SwitchBranch"
+                class="dev.ashenarx.git.master.BranchSwitchAction"
+                icon="AllIcons.Vcs.Branch">
+            <add-to-group group-id="Git.MainMenu" anchor="after" relative-to-action="Git.Branches"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt BACK_QUOTE"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="control shift BACK_QUOTE" replace-all="true"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control shift BACK_QUOTE" replace-all="true"/>
+        </action>
+    </actions>
 </idea-plugin>

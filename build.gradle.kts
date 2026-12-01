@@ -2,6 +2,7 @@ import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     alias(libs.plugins.kotlin)
+    alias(libs.plugins.kotlinCompose)
     alias(libs.plugins.intellijPlatform)
 }
 
@@ -13,6 +14,8 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors = true
+        optIn.add("androidx.compose.foundation.ExperimentalFoundationApi")
+        optIn.add("org.jetbrains.jewel.foundation.ExperimentalJewelApi")
     }
 }
 
@@ -31,10 +34,16 @@ dependencies {
 
     intellijPlatform {
         intellijIdea(providers.gradleProperty("platformVersion"))
+        bundledPlugin("Git4Idea")
+        composeUI()
 
         testFramework(TestFrameworkType.Platform)
         testFramework(TestFrameworkType.JUnit5)
     }
+}
+
+tasks.compileTestKotlin {
+    compilerOptions.optIn.addAll("androidx.compose.ui.InternalComposeUiApi", "androidx.compose.ui.ExperimentalComposeUiApi")
 }
 
 tasks.test {
@@ -63,6 +72,7 @@ intellijPlatform {
     pluginConfiguration {
         ideaVersion {
             sinceBuild = providers.gradleProperty("pluginSinceBuild")
+            untilBuild = providers.gradleProperty("pluginUntilBuild")
         }
 
         changeNotes = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md"))
@@ -91,6 +101,8 @@ intellijPlatform {
     }
 
     pluginVerification {
+        ignoredProblemsFile = layout.projectDirectory.file("tools/plugin-verifier-ignored-problems.txt")
+
         ides {
             recommended()
         }

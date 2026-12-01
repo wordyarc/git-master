@@ -1,0 +1,8 @@
+// Plugin Verifier 1.411 cannot read the modules of the bundled Version Control plugin
+// (com.intellij.platform.vcs) that IU-263.8311 moved the VCS code into: it reports every class
+// from them as unresolved, com.intellij.openapi.vcs.ProjectLevelVcsManager included. The plugin
+// declares these modules in plugin.xml, and the IDE adds them to third-party plugins by itself.
+// Each line is one class the plugin really uses; drop the file once the verifier resolves them.
+dev.ashenarx.git.master:Access to unresolved class com\.intellij\.dvcs\.DvcsUtil
+dev.ashenarx.git.master:Access to unresolved class com\.intellij\.dvcs\.branch\.DvcsBranchManager
+dev.ashenarx.git.master:Package 'com\.intellij\.dvcs\.repo' is not found
