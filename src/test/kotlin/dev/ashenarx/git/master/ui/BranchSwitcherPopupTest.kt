@@ -511,12 +511,31 @@ class BranchSwitcherPopupTest {
     }
 
     @Test
-    fun `the header says when the remote branches were last fetched`() {
+    fun `the header says at its right edge when the remote branches were last fetched`() {
+        val head = Head("develop", repository = "backend")
+
         runInEdtAndWait {
-            popup(threeBranches().copy(canFetch = true, fetchedAt = NOW - 3 * HOUR)).use { scene ->
+            popup(threeBranches().copy(head = head, canFetch = true, fetchedAt = NOW - 3 * HOUR), width = WIDTH).use { scene ->
                 scene.frames()
 
-                assertNotNull(scene.boundsOf("fetched 3h ago"))
+                val fetched = checkNotNull(scene.boundsOf("fetched 3h ago"))
+                val repository = checkNotNull(scene.boundsOf("backend"))
+                assertTrue(fetched.right >= WIDTH - EDGE, "the status ends where the row ends, not mid-row: $fetched")
+                assertTrue(repository.right <= fetched.left, "the repository comes before the status")
+            }
+        }
+    }
+
+    @Test
+    fun `a long current branch name gives way to the fetch status`() {
+        val head = Head("feature/TASK-123-a-branch-name-long-enough-to-fill-the-whole-header-by-itself")
+
+        runInEdtAndWait {
+            popup(threeBranches().copy(head = head, canFetch = true, fetchedAt = NOW - 3 * HOUR), width = WIDTH).use { scene ->
+                scene.frames()
+
+                val fetched = checkNotNull(scene.boundsOf("fetched 3h ago"))
+                assertTrue(fetched.right <= WIDTH && fetched.right >= WIDTH - EDGE, "the name is cut, the status stays whole: $fetched")
             }
         }
     }
@@ -680,11 +699,15 @@ class BranchSwitcherPopupTest {
 
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
-    private fun popup(branches: BranchList, actions: FakeBranchActions = FakeBranchActions(branches)): PopupScene {
+    private fun popup(
+        branches: BranchList,
+        actions: FakeBranchActions = FakeBranchActions(branches),
+        width: Int = WIDTH,
+    ): PopupScene {
         val model = BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined, openedAt = NOW)
         model.load()
 
-        return PopupScene {
+        return PopupScene(width = width) {
             BranchSwitcherPopup(
                 model = model,
                 toggle = emptyList(),
@@ -701,6 +724,8 @@ class BranchSwitcherPopupTest {
         val SHIFT_ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK))
 
         const val NOW = 1_800_000_000L
+        const val WIDTH = 420
+        const val EDGE = 24
         const val HOUR = 3600L
         const val DAY = 24 * HOUR
     }

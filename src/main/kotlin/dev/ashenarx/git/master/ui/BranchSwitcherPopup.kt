@@ -106,11 +106,16 @@ private fun HeadLine(head: Head, fetchStatus: String?) {
         horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(key = AllIconsKeys.Vcs.Branch, contentDescription = null)
-        Text(head.name, maxLines = 1, overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f, fill = false))
-        SyncMarks(marks, secondary)
-        stateLabelOf(head.state)?.let { Text(it, color = secondary, maxLines = 1) }
-        Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(key = AllIconsKeys.Vcs.Branch, contentDescription = null)
+            Text(head.name, maxLines = 1, overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f, fill = false))
+            SyncMarks(marks, secondary)
+            stateLabelOf(head.state)?.let { Text(it, color = secondary, maxLines = 1) }
+        }
         head.repository?.let { Text(it, color = secondary, maxLines = 1) }
         fetchStatus?.let { Text(it, color = secondary, maxLines = 1) }
     }
