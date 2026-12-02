@@ -6,51 +6,40 @@
     <description><![CDATA[
         Switch Git branches from a compact keyboard-driven popup.<br/>
         <br/>
-        Press <kbd>Ctrl+Alt+`</kbd> (<kbd>Ctrl+Shift+`</kbd> on macOS) to open the popup, and again to close it.
-        Local branches are listed from the most recently checked out, and the previous branch is selected, so the
-        shortcut followed by <kbd>Enter</kbd> switches back to it. Type to filter local and remote branches by
-        name. Search tolerates common typos and supports keyboard-layout correction.<br/>
+        Press <kbd>Ctrl+Alt+`</kbd> (<kbd>Ctrl+Shift+`</kbd> on macOS) to open the popup, and again to close it. The
+        branch you were on before the current one is already selected, so the shortcut followed by <kbd>Enter</kbd>
+        switches back to it. Other recently checked out branches come next, then the rest by their last commit. Type
+        to find local and remote branches by name: search tolerates typos and corrects the keyboard layout.<br/>
         <br/>
         <b>Shortcuts</b>
         <ul>
             <li><kbd>Up</kbd> / <kbd>Down</kbd>, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> — move the selection</li>
-            <li><kbd>Enter</kbd> or a click — check out the selected branch</li>
-            <li><kbd>Shift</kbd>+<kbd>Enter</kbd> — start a new branch from the selected one</li>
-            <li><kbd>Alt</kbd>+<kbd>Enter</kbd> — compare, diff, merge, rebase, rename, delete or favorite the branch,
-                or open the issue its name refers to</li>
-            <li><kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder — list the branches in it</li>
-            <li><kbd>Left</kbd> in a folder — return to all branches</li>
+            <li><kbd>Enter</kbd> or a click — check out the branch; a remote branch becomes a new local one, and a
+                name that matches no branch is created from the current branch</li>
+            <li><kbd>Shift+Enter</kbd> — start a new branch from the selected one, with <code>feature/</code> or
+                <code>hotfix/</code> already typed in a git flow repository</li>
+            <li><kbd>Alt+Enter</kbd> — compare, diff, merge, rebase, rename, delete or favorite the branch, or open
+                its issue in the browser</li>
+            <li><kbd>Right</kbd> / <kbd>Left</kbd> — open or leave a folder such as <code>feature/</code></li>
             <li><kbd>Esc</kbd> — clear the search, then close the popup</li>
             <li>The <b>Synchronize</b> shortcut — fetch the remote branches</li>
         </ul>
-        Beyond the most recent branches, local branches that share a folder such as <code>feature/</code> or
-        <code>release/</code> collapse into one folder row. <kbd>Enter</kbd> or <kbd>Right</kbd> on a folder lists its
-        branches, <kbd>Esc</kbd> or <kbd>Left</kbd> returns to it, and typing <code>feature/</code> narrows the list
-        to that folder. Folders follow the IDE's <b>Group By Directory</b> option. Each row shows how long ago the
-        branch was last committed to, and the footer names that commit and its author. A branch with stashes on it is
-        marked, and checking it out offers to unstash.<br/>
+        Rows show how long ago a branch was last committed to, how far it is behind and ahead of its upstream, and
+        whether it is <i>merged</i>, <i>gone</i> from the remote or has stashes. The footer names the last commit and
+        its author. A search that matches no branch offers to fetch first, so a branch pushed since the last fetch is
+        found rather than created again.<br/>
         <br/>
-        Rows count the commits a branch is behind and ahead of its upstream and mark a branch whose upstream was deleted
-        as <i>gone</i>. The header says when the remote branches were last fetched. A name that matches no branch offers
-        to fetch first, so a branch pushed after the last fetch is found rather than created again.<br/>
+        <b>Git | Clean Up Branches…</b> deletes merged and gone branches after showing them with checkboxes.<br/>
         <br/>
-        Branches already merged into <code>develop</code>, <code>master</code> or <code>main</code>, or whose upstream
-        was deleted, are marked as stale, and <b>Git | Clean Up Branches…</b> deletes them in one go after showing them
-        with checkboxes.<br/>
+        Under <b>Settings | Version Control | Git Master</b>, a prefix template such as <code>{id} </code> starts a new
+        commit message with the issue key of the branch, for example <code>TASK-123</code>, and swaps it when you
+        switch branches.<br/>
         <br/>
-        <kbd>Enter</kbd> on a remote branch checks it out as a new local branch. A name that matches no branch
-        can be created from the current branch and checked out right away. A branch that is checked out in
-        another worktree opens that worktree instead.<br/>
+        Checkouts and branch actions go through the IDE's own Git integration, so Smart Checkout, notifications and
+        rollback work as they do in the built-in Branches popup. A branch checked out in another worktree opens that
+        worktree instead.<br/>
         <br/>
-        Under <b>Settings | Version Control | Git Master</b>, a commit message prefix such as <code>{id} </code> puts the
-        issue key of the branch, for example <code>TASK-123</code>, at the start of a new commit message and swaps it
-        when you switch branches.<br/>
-        <br/>
-        Checkouts go through the IDE's own Git integration, so Smart Checkout, notifications and rollback work
-        as they do for the built-in Branches popup.<br/>
-        <br/>
-        The shortcut can be changed under <b>Settings | Keymap</b> by searching for <b>Switch Branch</b>. The
-        action is also available from the <b>Git</b> menu.
+        The shortcut can be changed under <b>Settings | Keymap</b> by searching for <b>Switch Branch</b>.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

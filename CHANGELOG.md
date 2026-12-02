@@ -5,7 +5,7 @@ The topmost section is published as the plugin's change notes.
 ## 1.*.*
 
 - Initial release.
-- <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>`</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd> on macOS, opens a popup that lists local branches from the most recently checked out, with the previous branch selected; pressing it again closes the popup.
+- <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>&#96;</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&#96;</kbd> on macOS, opens a popup that lists local branches from the most recently checked out, with the previous branch selected; pressing it again closes the popup.
 - Branches that were never checked out are listed by their last commit, newest first.
 - Type to filter local and remote branches by name, with typo tolerance and keyboard-layout correction.
 - <kbd>Enter</kbd> checks out the selected branch, and a remote branch is checked out as a new local branch.
