@@ -48,3 +48,4 @@ jobs:
     with:
       tag: v${{ inputs.version }}
       skip-marketplace: true
+    secrets: inherit
