@@ -123,18 +123,21 @@ private fun placeholderOf(mode: PopupMode): String = when (mode) {
     PopupMode.Branches -> GitMasterBundle.message("popup.search.placeholder")
     is PopupMode.Actions -> GitMasterBundle.message("popup.actions.placeholder")
     is PopupMode.Renaming -> ""
+    is PopupMode.Branching -> GitMasterBundle.message("popup.branch.placeholder")
 }
 
 private fun modeLineOf(mode: PopupMode): String? = when (mode) {
     PopupMode.Branches -> null
     is PopupMode.Actions -> mode.target.name
     is PopupMode.Renaming -> GitMasterBundle.message("popup.rename.title", mode.target.name)
+    is PopupMode.Branching -> GitMasterBundle.message("popup.branch.title", mode.base.name)
 }
 
 private fun emptyMessageOf(mode: PopupMode, query: String): String = when (mode) {
     PopupMode.Branches -> GitMasterBundle.message(if (query.isBlank()) "popup.empty" else "popup.no.matches")
     is PopupMode.Actions -> GitMasterBundle.message("popup.actions.no.matches")
     is PopupMode.Renaming -> GitMasterBundle.message("popup.rename.prompt")
+    is PopupMode.Branching -> GitMasterBundle.message("popup.branch.prompt")
 }
 
 @Composable
@@ -241,7 +244,9 @@ private val BranchRows.remoteStart: Int get() = local.size + folders.size
 @Composable
 private fun Footer(item: BranchItem?, back: Hint?) {
     val secondary = JewelTheme.globalColors.text.disabled
-    val hints = remember(item, back) { listOfNotNull(hintFor(item), secondaryHintFor(item), back).map(::hintTextOf) }
+    val hints = remember(item, back) {
+        (listOfNotNull(hintFor(item)) + secondaryHintsFor(item) + listOfNotNull(back)).map(::hintTextOf)
+    }
     val location = remember(item) { (item as? BranchItem.Local)?.worktree?.let(FileUtil::getLocationRelativeToUserHome) }
 
     Row(

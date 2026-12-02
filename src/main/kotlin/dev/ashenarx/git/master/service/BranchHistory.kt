@@ -4,7 +4,12 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.vfs.VirtualFile
 import java.util.concurrent.ConcurrentHashMap
 
-internal data class BranchHistory(val recent: List<String>, val refs: Map<String, RefState>, val fetchedAt: Long? = null) {
+internal data class BranchHistory(
+    val recent: List<String>,
+    val refs: Map<String, RefState>,
+    val fetchedAt: Long? = null,
+    val flowConfig: Map<String, String> = emptyMap(),
+) {
     companion object {
         val UNKNOWN = BranchHistory(recent = emptyList(), refs = emptyMap())
     }

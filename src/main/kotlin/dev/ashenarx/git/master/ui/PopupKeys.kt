@@ -48,6 +48,7 @@ internal fun handleKeyEvent(
         Key.DirectionLeft -> if (event.hasModifiers || !model.leaveFolder()) return false
         Key.Enter, Key.NumPadEnter -> when {
             event.isAltPressed -> model.openActions()
+            event.isShiftPressed -> model.branchFromSelected()
             else -> model.selectedItem?.let { model.activate(it, onResult) }
         }
         Key.Escape -> if (!model.back()) onClose()

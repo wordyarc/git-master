@@ -260,6 +260,7 @@ private fun iconOf(item: BranchItem): IconKey? = when (item) {
 }
 
 private fun iconOf(action: BranchAction): IconKey? = when (action) {
+    BranchAction.NEW_BRANCH -> AllIconsKeys.General.Add
     BranchAction.COMPARE -> AllIconsKeys.Vcs.History
     BranchAction.SHOW_DIFF -> AllIconsKeys.Actions.Diff
     BranchAction.OPEN_ISSUE -> AllIconsKeys.General.Web

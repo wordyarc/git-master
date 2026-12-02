@@ -98,6 +98,8 @@ class PluginRuntimeTest {
             "popup.actions.placeholder",
             "popup.actions.no.matches",
             "popup.rename.prompt",
+            "popup.branch.placeholder",
+            "popup.branch.prompt",
             "action.show.diff",
             "action.favorite.add",
             "action.favorite.remove",

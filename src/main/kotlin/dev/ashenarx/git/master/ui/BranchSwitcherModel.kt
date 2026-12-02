@@ -24,6 +24,7 @@ import dev.ashenarx.git.master.model.actionsFor
 import dev.ashenarx.git.master.model.isTaken
 import dev.ashenarx.git.master.model.matching
 import dev.ashenarx.git.master.model.moveSelection
+import dev.ashenarx.git.master.model.newBranchPrefix
 import dev.ashenarx.git.master.model.pageSelection
 import dev.ashenarx.git.master.model.resolveSelection
 import kotlinx.coroutines.CancellationException
@@ -69,6 +70,7 @@ internal class BranchSwitcherModel(
             PopupMode.Branches -> branches.matching(text, actions.newBranchName(text), offerFetch = branches.needsFetch(openedAt))
             is PopupMode.Actions -> Ranking(BranchRows(actions = current.actionsMatching(text)), emptyMap(), top = null)
             is PopupMode.Renaming -> Ranking(BranchRows(rename = renaming(current.target, text)), emptyMap(), top = null)
+            is PopupMode.Branching -> Ranking(BranchRows(new = branching(current.base, text)), emptyMap(), top = null)
         }
     }
 
@@ -151,6 +153,14 @@ internal class BranchSwitcherModel(
         return true
     }
 
+    fun branchFromSelected(): Boolean {
+        if (mode != PopupMode.Branches) return false
+        val base = selectedItem as? BranchItem.Branch ?: return false
+
+        branchFrom(base, Origin(query, selectedId), previous = null)
+        return true
+    }
+
     fun labelOf(action: BranchAction): String {
         val current = mode as? PopupMode.Actions ?: return action.name
         return actionLabel(action, current.target, branches.head, current.issue)
@@ -165,9 +175,12 @@ internal class BranchSwitcherModel(
         }
 
         is PopupMode.Renaming -> {
-            mode = current.previous
-            queryState.clearText()
-            select(BranchItem.Action(BranchAction.RENAME).id)
+            returnTo(current.previous, BranchAction.RENAME)
+            true
+        }
+
+        is PopupMode.Branching -> {
+            current.previous?.let { returnTo(it, BranchAction.NEW_BRANCH) } ?: returnTo(current.origin)
             true
         }
     }
@@ -177,6 +190,7 @@ internal class BranchSwitcherModel(
         val target = current.target
 
         when (action) {
+            BranchAction.NEW_BRANCH -> branchFrom(target, current.origin, previous = current)
             BranchAction.FAVORITE -> (target as? BranchItem.Local)?.let { toggleFavorite(it, current.origin) }
             BranchAction.RENAME -> (target as? BranchItem.Local)?.let { rename(it, current) }
             else -> SwitchOutcome.of(action, target, current.issue)?.let(onResult)
@@ -194,6 +208,17 @@ internal class BranchSwitcherModel(
         queryState.setTextAndPlaceCursorAtEnd(branch.name)
     }
 
+    private fun branchFrom(base: BranchItem.Branch, origin: Origin, previous: PopupMode.Actions?) {
+        mode = PopupMode.Branching(base, origin, previous)
+        queryState.setTextAndPlaceCursorAtEnd(newBranchPrefix(base.localName, branches.flow))
+    }
+
+    private fun returnTo(actions: PopupMode.Actions, action: BranchAction) {
+        mode = actions
+        queryState.clearText()
+        select(BranchItem.Action(action).id)
+    }
+
     private fun returnTo(origin: Origin) {
         mode = PopupMode.Branches
         queryState.setTextAndPlaceCursorAtEnd(origin.query)
@@ -207,6 +232,10 @@ internal class BranchSwitcherModel(
             .filter { matcher == null || matcher.match(actionLabel(it, target, branches.head, issue)) != null }
             .map(BranchItem::Action)
     }
+
+    private fun branching(base: BranchItem.Branch, text: String): BranchItem.New? =
+        actions.newBranchName(text)?.takeUnless { branches.isTaken(it) }
+            ?.let { BranchItem.New(it, base = base.name, startPoint = base.name) }
 
     private fun renaming(branch: BranchItem.Local, text: String): BranchItem.Rename? =
         actions.newBranchName(text)?.takeUnless { branches.isTaken(it) }?.let { BranchItem.Rename(it, from = branch.name) }

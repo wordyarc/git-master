@@ -8,6 +8,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.GitFlow
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.model.SwitchOutcome
@@ -275,6 +276,42 @@ class GitBranchesTest {
 
         assertEquals(Issue("TASK-123", "https://tracker/TASK-123"), sandbox.branches.issueOf("feature/TASK-123-login"))
         assertNull(sandbox.branches.issueOf("feature/login"))
+    }
+
+    @Test
+    fun `a new branch from a local one starts at its tip`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Create("feature/next", startPoint = "untouched"))
+
+        sandbox.awaitBranch("feature/next")
+        assertEquals(git(sandbox.root, "rev-parse", "untouched").trim(), git(sandbox.root, "rev-parse", "feature/next").trim())
+    }
+
+    @Test
+    fun `a new branch from a remote one starts at its tip without tracking it`() = timeoutRunBlocking(TIMEOUT) {
+        git(sandbox.root, "update-ref", "refs/remotes/origin/develop", "untouched")
+        sandbox.repository.update()
+
+        sandbox.branches.perform(SwitchOutcome.Create("feature/next", startPoint = "origin/develop"))
+
+        sandbox.awaitBranch("feature/next")
+        assertEquals(git(sandbox.root, "rev-parse", "untouched").trim(), git(sandbox.root, "rev-parse", "feature/next").trim())
+        assertEquals(
+            "",
+            git(sandbox.root, "for-each-ref", "--format=%(upstream)", "refs/heads/feature/next").trim(),
+            "a feature branch that tracks origin/develop would push into develop",
+        )
+    }
+
+    @Test
+    fun `a repository with a develop branch is read as git flow, and its own git flow settings win`() = timeoutRunBlocking(TIMEOUT) {
+        assertNull(sandbox.branches.collect().flow, "the fixture has no develop branch and no git flow settings")
+
+        git(sandbox.root, "branch", "develop")
+        sandbox.repository.update()
+        assertEquals(GitFlow(production = "main"), sandbox.branches.collect().flow, "without master the production branch is main")
+
+        git(sandbox.root, "config", "gitflow.prefix.feature", "feat/")
+        assertEquals("feat/", sandbox.branches.collect().flow?.feature)
     }
 
     private suspend fun worktreeOf(branch: String): String? =

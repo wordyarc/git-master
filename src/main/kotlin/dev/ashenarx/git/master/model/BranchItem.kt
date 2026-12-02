@@ -12,7 +12,9 @@ sealed interface BranchItem {
 
     sealed interface Switchable : BranchItem
 
-    sealed interface Branch : Switchable
+    sealed interface Branch : Switchable {
+        val localName: String
+    }
 
     data class Local(
         override val name: String,
@@ -24,15 +26,17 @@ sealed interface BranchItem {
         val tracking: Tracking = Tracking.NONE,
     ) : Branch {
         override val id: String get() = "local:$name"
+
+        override val localName: String get() = name
     }
 
     data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Branch {
         override val id: String get() = "remote:$name"
 
-        val localName: String get() = name.removePrefix("$remote/")
+        override val localName: String get() = name.removePrefix("$remote/")
     }
 
-    data class New(override val name: String, val base: String?) : Switchable {
+    data class New(override val name: String, val base: String?, val startPoint: String? = null) : Switchable {
         override val id: String get() = "new:$name"
     }
 

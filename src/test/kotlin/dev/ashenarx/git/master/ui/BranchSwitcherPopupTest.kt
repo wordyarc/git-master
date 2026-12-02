@@ -612,6 +612,31 @@ class BranchSwitcherPopupTest {
         assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Rename("feature/popup", "feature/popup-v2")), outcomes)
     }
 
+    @Test
+    fun `shift-enter names a new branch that starts from the selected one`() {
+        runInEdtAndWait {
+            popup(threeBranches()).use { scene ->
+                scene.frames()
+                assertTrue(scene.texts().any { it == "$SHIFT_ENTER new branch" }, "got ${scene.texts()}")
+
+                scene.press(Key.Enter, shift = true)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("New branch from feature/popup"))
+                assertNotNull(scene.boundsOf("Type a name that no other branch has"), "the folder alone is not a name")
+
+                scene.type("popup-v2")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("Create branch “feature/popup-v2”"))
+                assertNotNull(scene.boundsOf("from feature/popup"))
+                scene.press(Key.Enter)
+            }
+        }
+
+        assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Create("feature/popup-v2", startPoint = "feature/popup")), outcomes)
+    }
+
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
     private fun popup(branches: BranchList, actions: FakeBranchActions = FakeBranchActions(branches)): PopupScene {
@@ -632,6 +657,7 @@ class BranchSwitcherPopupTest {
         val ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))
         val ESCAPE: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
         val ALT_ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK))
+        val SHIFT_ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK))
 
         const val NOW = 1_800_000_000L
         const val HOUR = 3600L

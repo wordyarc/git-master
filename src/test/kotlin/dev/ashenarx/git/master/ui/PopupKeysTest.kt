@@ -244,6 +244,14 @@ class PopupKeysTest {
         assertEquals(0, closed, "Escape steps back out of the actions before it closes anything")
     }
 
+    @Test
+    fun `shift-enter starts a new branch from the selected one instead of checking it out`() {
+        assertTrue(handle(event(Key.Enter, shift = true)))
+
+        assertTrue(model.mode is PopupMode.Branching, "got ${model.mode}")
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+    }
+
     private fun foldedModel(): BranchSwitcherModel =
         BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined).also { it.load() }
 

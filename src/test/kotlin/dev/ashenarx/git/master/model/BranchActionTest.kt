@@ -8,9 +8,10 @@ class BranchActionTest {
     private val head = Head("main")
 
     @Test
-    fun `a local branch can be compared, merged, rebased onto, kept as a favorite, renamed and deleted`() {
+    fun `a local branch can be branched from, compared, merged, rebased onto, kept as a favorite, renamed and deleted`() {
         assertEquals(
             listOf(
+                BranchAction.NEW_BRANCH,
                 BranchAction.COMPARE,
                 BranchAction.SHOW_DIFF,
                 BranchAction.MERGE,
@@ -26,7 +27,7 @@ class BranchActionTest {
     @Test
     fun `a remote branch is only read and merged from, never renamed or deleted on the server`() {
         assertEquals(
-            listOf(BranchAction.COMPARE, BranchAction.SHOW_DIFF, BranchAction.MERGE, BranchAction.REBASE),
+            listOf(BranchAction.NEW_BRANCH, BranchAction.COMPARE, BranchAction.SHOW_DIFF, BranchAction.MERGE, BranchAction.REBASE),
             actionsFor(BranchItem.Remote("origin/feature/login", remote = "origin"), head, issue = null),
         )
     }
@@ -35,7 +36,7 @@ class BranchActionTest {
     fun `a branch named after an issue can open it`() {
         val actions = actionsFor(BranchItem.Local("feature/TASK-123"), head, Issue("TASK-123", "https://tracker/TASK-123"))
 
-        assertEquals(BranchAction.OPEN_ISSUE, actions[2], "the issue sits with the actions that only look")
+        assertEquals(BranchAction.OPEN_ISSUE, actions[3], "the issue sits with the actions that only look")
     }
 
     @Test
@@ -66,5 +67,6 @@ class BranchActionTest {
         assertEquals(SwitchOutcome.Delete("feature/login"), SwitchOutcome.of(BranchAction.DELETE, local, issue = null))
         assertEquals(SwitchOutcome.OpenIssue(issue.url), SwitchOutcome.of(BranchAction.OPEN_ISSUE, local, issue))
         assertEquals(null, SwitchOutcome.of(BranchAction.RENAME, local, issue = null), "renaming asks for the new name first")
+        assertEquals(null, SwitchOutcome.of(BranchAction.NEW_BRANCH, local, issue = null), "so does a new branch")
     }
 }

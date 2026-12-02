@@ -6,6 +6,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import dev.ashenarx.git.master.model.BranchAction
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.GitFlow
 import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.model.SwitchOutcome
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +47,7 @@ class RowActionsTest {
 
         assertEquals(PopupMode.Actions(logout, issue = null, Origin("log", logout.id)), model.mode)
         assertEquals("", model.query, "the field now searches the actions")
-        assertEquals(BranchItem.Action(BranchAction.COMPARE).id, model.selectedId)
+        assertEquals(BranchItem.Action(BranchAction.NEW_BRANCH).id, model.selectedId)
 
         assertTrue(model.back())
 
@@ -167,9 +168,75 @@ class RowActionsTest {
         model.openActions()
 
         assertEquals(
-            listOf(BranchAction.COMPARE, BranchAction.SHOW_DIFF, BranchAction.MERGE, BranchAction.REBASE),
+            listOf(BranchAction.NEW_BRANCH, BranchAction.COMPARE, BranchAction.SHOW_DIFF, BranchAction.MERGE, BranchAction.REBASE),
             model.rows.actions.map { it.action },
         )
+    }
+
+    @Test
+    fun `shift-enter starts a new branch from the selected one, named next to it`() = timeoutRunBlocking {
+        val model = modelOver(list)
+        model.select(logout.id)
+
+        assertTrue(model.branchFromSelected())
+
+        assertEquals(PopupMode.Branching(logout, Origin("", logout.id), previous = null), model.mode)
+        assertEquals("feature/", model.query, "the new branch goes into the folder of the one it starts from")
+        assertNull(model.rows.new, "a folder alone is not a name yet")
+
+        model.queryState.setTextAndPlaceCursorAtEnd("feature/TASK-456")
+        model.activate(checkNotNull(model.selectedItem), outcomes::add)
+
+        assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Create("feature/TASK-456", startPoint = logout.name)), outcomes)
+    }
+
+    @Test
+    fun `a git flow base gets the prefix of its kind of branch`() = timeoutRunBlocking {
+        val develop = local("develop")
+        val master = local("master")
+        val model = modelOver(branches(develop, master).copy(flow = GitFlow()))
+
+        model.select(develop.id)
+        model.branchFromSelected()
+        assertEquals("feature/", model.query)
+
+        model.back()
+        model.select(master.id)
+        model.branchFromSelected()
+        assertEquals("hotfix/", model.query)
+    }
+
+    @Test
+    fun `escape from a new branch returns to where it was started`() = timeoutRunBlocking {
+        val model = modelOver(list)
+        model.queryState.setTextAndPlaceCursorAtEnd("logout")
+        model.branchFromSelected()
+
+        assertTrue(model.back())
+        assertEquals(PopupMode.Branches, model.mode)
+        assertEquals("logout", model.query)
+        assertEquals(logout.id, model.selectedId)
+
+        model.openActions()
+        model.activate(BranchItem.Action(BranchAction.NEW_BRANCH), outcomes::add)
+        assertTrue(model.mode is PopupMode.Branching)
+
+        assertTrue(model.back())
+        assertTrue(model.mode is PopupMode.Actions, "opened from the actions, it goes back to them")
+        assertEquals(BranchItem.Action(BranchAction.NEW_BRANCH).id, model.selectedId)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+    }
+
+    @Test
+    fun `a branch from a remote one starts at the remote branch and is named without the remote`() = timeoutRunBlocking {
+        val model = modelOver(list)
+        model.queryState.setTextAndPlaceCursorAtEnd("crash")
+        model.select(fix.id)
+
+        model.branchFromSelected()
+        model.queryState.setTextAndPlaceCursorAtEnd("fix/crash-again")
+
+        assertEquals(BranchItem.New("fix/crash-again", base = fix.name, startPoint = fix.name), model.rows.new)
     }
 
     private fun modelOver(branches: BranchList): BranchSwitcherModel = modelOver(FakeBranchActions(branches))

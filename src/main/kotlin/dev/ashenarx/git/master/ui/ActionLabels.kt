@@ -10,6 +10,7 @@ internal fun actionLabel(action: BranchAction, target: BranchItem.Branch, head: 
     val current = head?.name.orEmpty()
 
     return when (action) {
+        BranchAction.NEW_BRANCH -> GitMasterBundle.message("action.new.branch", target.name)
         BranchAction.COMPARE -> GitMasterBundle.message("action.compare", current)
         BranchAction.SHOW_DIFF -> GitMasterBundle.message("action.show.diff")
         BranchAction.OPEN_ISSUE -> GitMasterBundle.message("action.open.issue", issue?.id.orEmpty())

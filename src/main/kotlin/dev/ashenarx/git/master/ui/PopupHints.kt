@@ -23,7 +23,8 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     is BranchItem.Rename -> Hint(ENTER, "popup.hint.rename")
 }
 
-internal fun secondaryHintFor(item: BranchItem?): Hint? = Hint(ALT_ENTER, "popup.hint.actions").takeIf { item is BranchItem.Branch }
+internal fun secondaryHintsFor(item: BranchItem?): List<Hint> =
+    if (item is BranchItem.Branch) listOf(Hint(ALT_ENTER, "popup.hint.actions"), Hint(SHIFT_ENTER, "popup.hint.branch")) else emptyList()
 
 internal val BACK_HINT = Hint(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "popup.hint.back")
 
@@ -39,6 +40,7 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.run",
     "popup.hint.rename",
     "popup.hint.actions",
+    "popup.hint.branch",
     "popup.hint.back",
     "popup.hint.return",
 )
@@ -77,6 +79,8 @@ internal fun ageText(age: Age?): String = when (age?.unit) {
 private val ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)
 
 private val ALT_ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK)
+
+private val SHIFT_ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK)
 
 private const val INCOMING_MARK = "↓"
 

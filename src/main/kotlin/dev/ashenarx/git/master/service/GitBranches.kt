@@ -15,6 +15,7 @@ import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.GitFlow
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
 import dev.ashenarx.git.master.model.Issue
@@ -58,7 +59,8 @@ class GitBranches internal constructor(private val project: Project, private val
             coroutineScope {
                 val recent = async { readCheckoutReflog(project, root) }
                 val refs = async { readRefStates(project, root) }
-                BranchHistory(recent.await(), refs.await(), lastFetch())
+                val flow = async { readGitFlowConfig(project, root) }
+                BranchHistory(recent.await(), refs.await(), lastFetch(), flow.await())
             }
         }
         project.service<BranchHistoryCache>()[root] = history
@@ -124,7 +126,7 @@ class GitBranches internal constructor(private val project: Project, private val
                 brancher.checkoutNewBranchStartingFrom(branch.localName, branch.name, targets, null)
             }
 
-            is SwitchOutcome.Create -> brancher.checkoutNewBranch(outcome.name, targets { !it.hasLocal(outcome.name) })
+            is SwitchOutcome.Create -> create(outcome.name, outcome.startPoint)
 
             is SwitchOutcome.OpenWorktree -> openWorktree(Path.of(outcome.path))
 
@@ -144,6 +146,24 @@ class GitBranches internal constructor(private val project: Project, private val
             is SwitchOutcome.Delete -> brancher.deleteBranch(outcome.branch, targets { it.hasLocal(outcome.branch) })
 
             is SwitchOutcome.OpenIssue -> BrowserUtil.browse(outcome.url)
+        }
+    }
+
+    private fun create(name: String, startPoint: String?) {
+        val brancher = GitBrancher.getInstance(project)
+        val remote = startPoint?.let(repository.branches::findRemoteBranch)
+
+        when {
+            startPoint == null -> brancher.checkoutNewBranch(name, targets { !it.hasLocal(name) })
+
+            remote == null -> {
+                val targets = targets { it.hasLocal(startPoint) && !it.hasLocal(name) }
+                brancher.checkoutNewBranchStartingFrom(name, startPoint, targets, null)
+            }
+
+            else -> repository.branches.getHash(remote)?.let { commit ->
+                brancher.checkoutNewBranchStartingFrom(name, commit.asString(), listOf(repository), null)
+            }
         }
     }
 
@@ -188,7 +208,13 @@ class GitBranches internal constructor(private val project: Project, private val
             grouped = GitVcsSettings.getInstance(project).branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
             canFetch = repository.remotes.isNotEmpty(),
             fetchedAt = history.fetchedAt,
+            flow = flowOf(history),
         )
+    }
+
+    private fun flowOf(history: BranchHistory): GitFlow? {
+        val names = repository.branches.localBranches.map { it.name } + repository.branches.remoteBranches.map { it.nameForRemoteOperations }
+        return gitFlowOf(history.flowConfig, names.toSet())
     }
 
     private fun lastFetch(): Long? =

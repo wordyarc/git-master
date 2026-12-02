@@ -23,6 +23,7 @@ keyboard-layout correction.
 | <kbd>Up</kbd> / <kbd>Down</kbd>                                      | Move the selection                        |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                            | Move the selection by a page              |
 | <kbd>Enter</kbd> or a click                                          | Check out the selected branch             |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>                                    | Start a new branch from the selected one  |
 | <kbd>Alt</kbd>+<kbd>Enter</kbd>                                      | Show the actions for the selected branch  |
 | <kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder            | List the branches in the folder           |
 | <kbd>Left</kbd> in a folder                                          | Return to all branches                    |
@@ -55,6 +56,21 @@ were fetched in the last ten minutes, such a search offers **Fetch and search ag
 <kbd>Enter</kbd> fetches first. If the fetch brings the branch in, it is selected; otherwise the next <kbd>Enter</kbd>
 creates the new branch.
 
+## New branch from another one
+
+A name that matches no branch creates a branch from the current one. To start from another branch, select it and
+press <kbd>Shift</kbd>+<kbd>Enter</kbd>, or choose **New Branch from** in its actions. The search field then takes the
+name of the new branch, with the folder already typed:
+
+- from `develop` in a git flow repository, `feature/`;
+- from `master` or `main` in a git flow repository, `hotfix/`;
+- from any other branch, its own folder, so `feature/login` suggests `feature/`.
+
+A repository counts as git flow when it has a `develop` branch, locally or on the remote, or `gitflow.*` settings in
+its Git config; the settings written by `git flow init` name the branches and prefixes. A branch started from a remote
+branch begins at its last commit but does not track it, so pushing it creates a branch of its own on the remote.
+<kbd>Esc</kbd> returns to where you started.
+
 ## Branch actions
 
 <kbd>Alt</kbd>+<kbd>Enter</kbd> on a branch replaces the list with what can be done with that branch; typing narrows
@@ -62,6 +78,7 @@ the actions by name and <kbd>Esc</kbd> returns to the list as it was.
 
 | Action                                  | Local branch | Remote branch |
 |-----------------------------------------|:------------:|:-------------:|
+| New Branch from it                      |      ✓       |       ✓       |
 | Compare with the current branch         |      ✓       |       ✓       |
 | Show Diff with Working Tree             |      ✓       |       ✓       |
 | Open the issue named in the branch      |      ✓       |       ✓       |

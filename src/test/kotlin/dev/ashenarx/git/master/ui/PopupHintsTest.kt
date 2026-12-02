@@ -19,11 +19,11 @@ class PopupHintsTest {
     }
 
     @Test
-    fun `a branch also shows where its other actions are`() {
-        assertEquals("popup.hint.actions", secondaryHintFor(local("feature"))?.labelKey)
-        assertEquals("popup.hint.actions", secondaryHintFor(remote("origin/feature"))?.labelKey)
-        assertNull(secondaryHintFor(BranchItem.Folder("feature/", size = 3)))
-        assertNull(secondaryHintFor(BranchItem.New("feature", base = "main")))
+    fun `a branch also shows where its other actions are and how to branch from it`() {
+        assertEquals(listOf("popup.hint.actions", "popup.hint.branch"), secondaryHintsFor(local("feature")).map { it.labelKey })
+        assertEquals(listOf("popup.hint.actions", "popup.hint.branch"), secondaryHintsFor(remote("origin/feature")).map { it.labelKey })
+        assertEquals(emptyList<Hint>(), secondaryHintsFor(BranchItem.Folder("feature/", size = 3)))
+        assertEquals(emptyList<Hint>(), secondaryHintsFor(BranchItem.New("feature", base = "main")))
     }
 
     @Test
@@ -47,7 +47,7 @@ class PopupHintsTest {
             BranchItem.Fetch,
             BranchItem.Action(BranchAction.DELETE),
             BranchItem.Rename("feature", from = "fix"),
-        ).mapNotNull { hintFor(it)?.labelKey } + listOfNotNull(secondaryHintFor(local("feature"))).map { it.labelKey } +
+        ).mapNotNull { hintFor(it)?.labelKey } + secondaryHintsFor(local("feature")).map { it.labelKey } +
             BACK_HINT.labelKey + RETURN_HINT.labelKey
 
         assertEquals(HINT_LABEL_KEYS, shown)

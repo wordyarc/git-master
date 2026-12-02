@@ -12,4 +12,6 @@ internal sealed interface PopupMode {
     data class Actions(val target: BranchItem.Branch, val issue: Issue?, val origin: Origin) : PopupMode
 
     data class Renaming(val target: BranchItem.Local, val previous: Actions) : PopupMode
+
+    data class Branching(val base: BranchItem.Branch, val origin: Origin, val previous: Actions?) : PopupMode
 }

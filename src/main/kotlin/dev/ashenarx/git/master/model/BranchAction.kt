@@ -1,6 +1,7 @@
 package dev.ashenarx.git.master.model
 
 enum class BranchAction {
+    NEW_BRANCH,
     COMPARE,
     SHOW_DIFF,
     OPEN_ISSUE,
@@ -19,7 +20,7 @@ fun actionsFor(target: BranchItem.Branch, head: Head?, issue: Issue?): List<Bran
 
     return BranchAction.entries.filter { action ->
         when (action) {
-            BranchAction.SHOW_DIFF -> true
+            BranchAction.NEW_BRANCH, BranchAction.SHOW_DIFF -> true
             BranchAction.COMPARE -> head != null
             BranchAction.OPEN_ISSUE -> issue != null
             BranchAction.MERGE, BranchAction.REBASE -> onBranch

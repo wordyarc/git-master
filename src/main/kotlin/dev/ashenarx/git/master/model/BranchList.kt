@@ -25,6 +25,7 @@ data class BranchList(
     val grouped: Boolean = true,
     val canFetch: Boolean = false,
     val fetchedAt: Long? = null,
+    val flow: GitFlow? = null,
 ) {
     fun needsFetch(now: Long): Boolean = canFetch && (fetchedAt == null || now - fetchedAt > FRESH_FETCH_SECONDS)
 
@@ -42,6 +43,7 @@ fun branchListOf(
     grouped: Boolean = true,
     canFetch: Boolean = false,
     fetchedAt: Long? = null,
+    flow: GitFlow? = null,
 ): BranchList {
     val recency = recent.distinct().withIndex().associate { (index, name) -> name to index }
     val localNames = local.mapTo(HashSet()) { it.name }
@@ -62,6 +64,7 @@ fun branchListOf(
         grouped = grouped,
         canFetch = canFetch,
         fetchedAt = fetchedAt,
+        flow = flow,
     )
 }
 

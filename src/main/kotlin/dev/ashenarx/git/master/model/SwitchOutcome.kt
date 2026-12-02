@@ -8,7 +8,7 @@ sealed interface SwitchOutcome {
 
     data class Track(val branch: BranchItem.Remote) : SwitchOutcome
 
-    data class Create(val name: String) : SwitchOutcome
+    data class Create(val name: String, val startPoint: String? = null) : SwitchOutcome
 
     data class Compare(val branch: String) : SwitchOutcome
 
@@ -28,7 +28,7 @@ sealed interface SwitchOutcome {
         fun of(item: BranchItem.Switchable): SwitchOutcome = when (item) {
             is BranchItem.Local -> item.worktree?.let { OpenWorktree(item, it) } ?: Checkout(item)
             is BranchItem.Remote -> Track(item)
-            is BranchItem.New -> Create(item.name)
+            is BranchItem.New -> Create(item.name, item.startPoint)
             is BranchItem.Rename -> Rename(item.from, item.name)
         }
 
@@ -39,7 +39,7 @@ sealed interface SwitchOutcome {
             BranchAction.MERGE -> Merge(target.name, isLocal = target is BranchItem.Local)
             BranchAction.REBASE -> Rebase(target.name)
             BranchAction.DELETE -> Delete(target.name)
-            BranchAction.FAVORITE, BranchAction.RENAME -> null
+            BranchAction.NEW_BRANCH, BranchAction.FAVORITE, BranchAction.RENAME -> null
         }
     }
 }
