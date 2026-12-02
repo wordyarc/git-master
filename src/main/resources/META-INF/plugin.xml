@@ -41,6 +41,10 @@
         can be created from the current branch and checked out right away. A branch that is checked out in
         another worktree opens that worktree instead.<br/>
         <br/>
+        Under <b>Settings | Version Control | Git Master</b>, a commit message prefix such as <code>{id} </code> puts the
+        issue key of the branch, for example <code>TASK-123</code>, at the start of a new commit message and swaps it
+        when you switch branches.<br/>
+        <br/>
         Checkouts go through the IDE's own Git integration, so Smart Checkout, notifications and rollback work
         as they do for the built-in Branches popup.<br/>
         <br/>
@@ -79,5 +83,11 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Git Master" displayType="BALLOON" bundle="messages.GitMasterBundle" key="notification.group.name"/>
+        <projectConfigurable parentId="project.propVCSSupport.Mappings"
+                             id="dev.ashenarx.git.master.settings"
+                             instance="dev.ashenarx.git.master.settings.GitMasterConfigurable"
+                             bundle="messages.GitMasterBundle"
+                             key="settings.display.name"/>
+        <vcs.commitMessageProvider implementation="dev.ashenarx.git.master.service.IssueCommitMessageProvider"/>
     </extensions>
 </idea-plugin>

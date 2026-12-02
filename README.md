@@ -128,10 +128,23 @@ Checkouts go through the IDE's own Git integration, so Smart Checkout, notificat
 the built-in Branches popup. In a project with several repositories the popup works on the repository shown in the
 toolbar's branch widget, and follows the **Execute Branch Operations on All Roots** setting.
 
+## Commit message prefix
+
+Branch names often carry the key of an issue, such as `feature/TASK-123-login`. Under **Settings | Version Control |
+Git Master**, the **Prefix** field takes a template where `{id}` stands for that key: `{id} `, `{id}: ` or `[{id}] `.
+A preview below the field shows what a message on the current branch would start with.
+
+With a template set, a new commit message on such a branch starts with the prefix, unless the changelist already holds
+a draft. When you switch branches while writing, the prefix of the old branch at the start of the message is replaced
+by the new one, or dropped on a branch without a key; a message that does not start with the old prefix is left alone.
+The template is empty by default, so commit messages are untouched until you set it. It is stored in
+`.idea/gitMaster.xml`, so a team that keeps `.idea` in version control shares it. A Git `commit.template`, when set,
+takes precedence.
+
 ## Configuration
 
-The shortcut can be changed under **Settings | Keymap** by searching for **Switch Branch**. The action is also available
-from the **Git** menu.
+The shortcut can be changed under **Settings | Keymap** by searching for **Switch Branch**. The actions are also
+available from the **Git** menu: **Switch Branch** and **Clean Up Branches…**.
 
 ## Requirements
 

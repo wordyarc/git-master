@@ -6,3 +6,4 @@
 dev.ashenarx.git.master:Access to unresolved class com\.intellij\.dvcs\.DvcsUtil
 dev.ashenarx.git.master:Access to unresolved class com\.intellij\.dvcs\.branch\.DvcsBranchManager
 dev.ashenarx.git.master:Package 'com\.intellij\.dvcs\.repo' is not found
+dev.ashenarx.git.master:Package 'com\.intellij\.vcs\.commit' is not found

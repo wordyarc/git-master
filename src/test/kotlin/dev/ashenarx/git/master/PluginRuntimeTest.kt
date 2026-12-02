@@ -5,10 +5,12 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.keymap.KeymapManager
+import com.intellij.openapi.vcs.changes.ui.CommitMessageProvider
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.junit5.TestApplication
 import dev.ashenarx.git.master.model.Age
 import dev.ashenarx.git.master.model.AgeUnit
+import dev.ashenarx.git.master.service.IssueCommitMessageProvider
 import dev.ashenarx.git.master.ui.HINT_LABEL_KEYS
 import dev.ashenarx.git.master.ui.ageText
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -57,6 +59,11 @@ class PluginRuntimeTest {
     @Test
     fun `the notification group is registered under the id the code uses`() {
         assertNotNull(NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP))
+    }
+
+    @Test
+    fun `the commit message provider is registered`() {
+        assertTrue(CommitMessageProvider.EXTENSION_POINT_NAME.extensionList.any { it is IssueCommitMessageProvider })
     }
 
     @Test
@@ -125,6 +132,9 @@ class PluginRuntimeTest {
             "cleanup.nothing",
             "cleanup.select.all",
             "cleanup.select.none",
+            "settings.commit.group",
+            "settings.commit.prefix",
+            "settings.commit.prefix.comment",
             "action.show.diff",
             "action.favorite.add",
             "action.favorite.remove",
