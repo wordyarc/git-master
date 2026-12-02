@@ -2,7 +2,7 @@
 
 The topmost section is published as the plugin's change notes.
 
-## 1.*.*
+## 1.0.0
 
 - Initial release.
 - <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>&#96;</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&#96;</kbd> on macOS, opens a popup that lists local branches from the most recently checked out, with the previous branch selected; pressing it again closes the popup.
