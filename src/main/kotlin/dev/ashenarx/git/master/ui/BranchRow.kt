@@ -107,7 +107,12 @@ internal fun BranchRow(
             .padding(style.metrics.innerPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        iconOf(item)?.let { Icon(key = it, contentDescription = iconDescriptionOf(item)) } ?: Spacer(Modifier.width(Dimens.IconSize))
+        val icon = iconOf(item)
+        if (icon != null) {
+            Icon(key = icon, contentDescription = iconDescriptionOf(item))
+        } else {
+            Spacer(Modifier.width(Dimens.IconSize))
+        }
         Spacer(Modifier.width(Dimens.IconGap))
 
         when (item) {
@@ -132,7 +137,9 @@ internal fun BranchRow(
                 Text(GitMasterBundle.message("popup.current"), color = secondary, maxLines = 1)
             }
 
-            is BranchItem.Action -> Text(label, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            is BranchItem.Action -> {
+                Text(label, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
 
             is BranchItem.Rename -> Text(
                 text = GitMasterBundle.message("popup.rename.to", item.from, item.name),
@@ -192,7 +199,13 @@ private fun FolderLabel(folder: BranchItem.Folder, primary: Color, secondary: Co
 private fun CleanupLabel(item: BranchItem.Cleanup, primary: Color, secondary: Color, modifier: Modifier) {
     val size = remember(item.size) { GitMasterBundle.message("popup.cleanup.size", item.size) }
 
-    Text(GitMasterBundle.message("popup.cleanup"), color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Text(
+        text = GitMasterBundle.message("popup.cleanup"),
+        color = primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
     Spacer(Modifier.width(Dimens.MetadataGap))
     Text(item.size.toString(), color = secondary, maxLines = 1, modifier = Modifier.semantics { contentDescription = size })
 }

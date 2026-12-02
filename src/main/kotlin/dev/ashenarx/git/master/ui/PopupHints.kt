@@ -25,7 +25,7 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
 }
 
 internal fun secondaryHintsFor(item: BranchItem?): List<Hint> =
-    if (item is BranchItem.Branch) listOf(Hint(ALT_ENTER, "popup.hint.actions"), Hint(SHIFT_ENTER, "popup.hint.branch")) else emptyList()
+    if (item is BranchItem.Branch) BRANCH_HINTS else emptyList()
 
 internal val BACK_HINT = Hint(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "popup.hint.back")
 
@@ -56,8 +56,25 @@ internal fun syncMarksOf(hasIncoming: Boolean, hasOutgoing: Boolean, tracking: T
 )
 
 internal fun branchMarksOf(branch: BranchItem.Local): List<Mark> =
-    syncMarksOf(branch.hasIncoming, branch.hasOutgoing, branch.tracking) +
-        listOfNotNull(Mark(GitMasterBundle.message("popup.merged"), GitMasterBundle.message("popup.merged.description")).takeIf { branch.isMerged })
+    syncMarksOf(branch.hasIncoming, branch.hasOutgoing, branch.tracking) + listOfNotNull(
+        Mark(
+            GitMasterBundle.message("popup.merged"),
+            GitMasterBundle.message("popup.merged.description"),
+        ).takeIf { branch.isMerged },
+        Mark(
+            GitMasterBundle.message("popup.stash", branch.stashes),
+            GitMasterBundle.message("popup.stash.description", branch.stashes),
+        ).takeIf { branch.stashes > 0 },
+    )
+
+internal fun summaryTextOf(item: BranchItem?): String {
+    val summary = when (item) {
+        is BranchItem.Local -> item.summary
+        is BranchItem.Remote -> item.summary
+        else -> null
+    }
+    return summary?.let { GitMasterBundle.message("popup.commit", it.subject, it.author) }.orEmpty()
+}
 
 private fun countedMark(mark: String, count: Int, flagged: Boolean, key: String): Mark? = when {
     count > 0 -> Mark("$mark$count", GitMasterBundle.message("$key.count", count))
@@ -87,6 +104,8 @@ private val ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)
 private val ALT_ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK)
 
 private val SHIFT_ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK)
+
+private val BRANCH_HINTS = listOf(Hint(ALT_ENTER, "popup.hint.actions"), Hint(SHIFT_ENTER, "popup.hint.branch"))
 
 private const val INCOMING_MARK = "↓"
 

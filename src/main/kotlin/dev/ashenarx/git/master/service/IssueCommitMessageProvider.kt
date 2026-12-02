@@ -35,7 +35,8 @@ internal class CommitPrefixUpdater(private val project: Project, private val com
         project.messageBus.connect(disposable).subscribe(
             GitRepository.GIT_REPO_CHANGE,
             GitRepositoryChangeListener {
-                ApplicationManager.getApplication().invokeLater({ update(currentBranchOf(project)) }, ModalityState.any()) { project.isDisposed }
+                ApplicationManager.getApplication()
+                    .invokeLater({ update(currentBranchOf(project)) }, ModalityState.any()) { project.isDisposed }
             },
         )
     }
@@ -46,7 +47,8 @@ internal class CommitPrefixUpdater(private val project: Project, private val com
 
         branch = current
         val template = GitMasterSettings.getInstance(project).commitPrefix
-        withCommitPrefix(commitUi.text, commitPrefixOf(template, previous), commitPrefixOf(template, current))?.let { commitUi.text = it }
+        val message = withCommitPrefix(commitUi.text, commitPrefixOf(template, previous), commitPrefixOf(template, current))
+        message?.let { commitUi.text = it }
     }
 }
 

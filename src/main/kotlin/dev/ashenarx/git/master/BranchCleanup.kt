@@ -12,6 +12,7 @@ import dev.ashenarx.git.master.model.CleanupCandidate
 import dev.ashenarx.git.master.model.baseBranches
 import dev.ashenarx.git.master.model.cleanupCandidates
 import dev.ashenarx.git.master.service.GitBranches
+import dev.ashenarx.git.master.service.NOTIFICATION_GROUP
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,5 +39,3 @@ internal class BranchCleanup(private val project: Project, private val coroutine
         CleanupDialog(project, candidates, bases = list.baseBranches(), onDelete = branches::delete).show()
     }
 }
-
-internal const val NOTIFICATION_GROUP = "Git Master"

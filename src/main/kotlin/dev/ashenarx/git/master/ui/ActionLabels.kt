@@ -16,8 +16,10 @@ internal fun actionLabel(action: BranchAction, target: BranchItem.Branch, head: 
         BranchAction.OPEN_ISSUE -> GitMasterBundle.message("action.open.issue", issue?.id.orEmpty())
         BranchAction.MERGE -> GitMasterBundle.message("action.merge", target.name, current)
         BranchAction.REBASE -> GitMasterBundle.message("action.rebase", current, target.name)
-        BranchAction.FAVORITE ->
-            GitMasterBundle.message(if ((target as? BranchItem.Local)?.isFavorite == true) "action.favorite.remove" else "action.favorite.add")
+        BranchAction.FAVORITE -> {
+            val favorite = (target as? BranchItem.Local)?.isFavorite == true
+            GitMasterBundle.message(if (favorite) "action.favorite.remove" else "action.favorite.add")
+        }
         BranchAction.RENAME -> GitMasterBundle.message("action.rename")
         BranchAction.DELETE -> GitMasterBundle.message("action.delete")
     }

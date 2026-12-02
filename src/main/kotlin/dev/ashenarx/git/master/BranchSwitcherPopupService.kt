@@ -71,8 +71,9 @@ internal class BranchSwitcherPopupService(private val project: Project, private 
         popup = createPopup(panel).also {
             Disposer.register(it) { popupScope.cancel("Git Master popup disposed") }
             it.setFinalRunnable {
+                val cleanup = project.service<BranchCleanup>()
                 outcome?.let { result ->
-                    branches.perform(result) { candidates -> project.service<BranchCleanup>().show(branches, model.branches, candidates) }
+                    branches.perform(result) { candidates -> cleanup.show(branches, model.branches, candidates) }
                 }
             }
             tracker.register(it)

@@ -12,7 +12,8 @@ import dev.ashenarx.git.master.service.GitMasterSettings
 import dev.ashenarx.git.master.service.currentBranchOf
 import javax.swing.JLabel
 
-internal class GitMasterConfigurable(private val project: Project) : BoundConfigurable(GitMasterBundle.message("settings.display.name")) {
+internal class GitMasterConfigurable(private val project: Project) :
+    BoundConfigurable(GitMasterBundle.message("settings.display.name")) {
 
     override fun createPanel(): DialogPanel {
         val options = GitMasterSettings.getInstance(project).state

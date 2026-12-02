@@ -14,9 +14,9 @@ internal fun reasonOf(candidate: CleanupCandidate): String {
     return reasons.reduce { joined, reason -> GitMasterBundle.message("cleanup.reason.join", joined, reason) }
 }
 
-internal fun descriptionOf(bases: List<String>): String =
-    if (bases.isEmpty()) {
-        GitMasterBundle.message("cleanup.description.gone")
-    } else {
-        GitMasterBundle.message("cleanup.description", bases.reduce { joined, base -> GitMasterBundle.message("cleanup.bases.join", joined, base) })
-    }
+internal fun descriptionOf(bases: List<String>): String {
+    if (bases.isEmpty()) return GitMasterBundle.message("cleanup.description.gone")
+
+    val names = bases.reduce { joined, base -> GitMasterBundle.message("cleanup.bases.join", joined, base) }
+    return GitMasterBundle.message("cleanup.description", names)
+}

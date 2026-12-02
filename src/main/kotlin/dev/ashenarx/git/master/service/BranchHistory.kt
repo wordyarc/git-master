@@ -10,6 +10,7 @@ internal data class BranchHistory(
     val fetchedAt: Long? = null,
     val flowConfig: Map<String, String> = emptyMap(),
     val merged: Set<String> = emptySet(),
+    val stashes: Map<String, Int> = emptyMap(),
 ) {
     companion object {
         val UNKNOWN = BranchHistory(recent = emptyList(), refs = emptyMap())

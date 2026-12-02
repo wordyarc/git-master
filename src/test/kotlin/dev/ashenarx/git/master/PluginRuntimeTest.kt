@@ -11,6 +11,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import dev.ashenarx.git.master.model.Age
 import dev.ashenarx.git.master.model.AgeUnit
 import dev.ashenarx.git.master.service.IssueCommitMessageProvider
+import dev.ashenarx.git.master.service.NOTIFICATION_GROUP
 import dev.ashenarx.git.master.ui.HINT_LABEL_KEYS
 import dev.ashenarx.git.master.ui.ageText
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -135,6 +136,7 @@ class PluginRuntimeTest {
             "settings.commit.group",
             "settings.commit.prefix",
             "settings.commit.prefix.comment",
+            "stash.notification.unstash",
             "action.show.diff",
             "action.favorite.add",
             "action.favorite.remove",

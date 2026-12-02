@@ -9,6 +9,7 @@ import com.intellij.testFramework.runInEdtAndWait
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.BranchRows
+import dev.ashenarx.git.master.model.CommitSummary
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
 import dev.ashenarx.git.master.model.SwitchOutcome
@@ -661,6 +662,20 @@ class BranchSwitcherPopupTest {
 
         assertEquals(1, outcomes.size)
         assertEquals(listOf(merged, orphan), (outcomes.single() as SwitchOutcome.CleanUp).candidates.map { it.branch })
+    }
+
+    @Test
+    fun `the footer names the last commit of the selected branch and a row says it has stashes`() {
+        val described = local("feature/popup").copy(summary = CommitSummary("Fix token refresh", "Anna"), stashes = 2)
+
+        runInEdtAndWait {
+            popup(branches(described, loginBranch)).use { scene ->
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("Fix token refresh · Anna"))
+                assertEquals(checkNotNull(scene.boundsOf("feature/popup")).center.y, checkNotNull(scene.boundsOf("2 stashes")).center.y, 2f)
+            }
+        }
     }
 
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))

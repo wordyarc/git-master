@@ -44,6 +44,10 @@ What <kbd>Enter</kbd> does depends on the selected row:
 Each row shows how long ago the branch was last committed to, for example `2d` or `3w`. The branch you are on is not
 in the list, because there is nothing to switch to; searching for it shows it as a row marked *current*.
 
+Below the list, the footer names the last commit of the selected branch and its author, which tells apart branches with
+similar names. A row marked *stash* or *2 stashes* has stashes that were made on that branch; checking it out from the
+popup shows a notification with **Unstash…**, which opens the IDE's Unstash Changes dialog.
+
 ## Remote branches
 
 Rows and the header count the commits a branch is behind (`↓3`) and ahead (`↑2`) of its upstream, as of the last

@@ -56,7 +56,9 @@ internal fun BranchSwitcherPopup(
 ) {
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val keys = remember(toggle, fetch, listState) { PopupKeys(toggle = toggle, fetch = fetch, pageSize = { listState.pageSize() }) }
+    val keys = remember(toggle, fetch, listState) {
+        PopupKeys(toggle = toggle, fetch = fetch, pageSize = { listState.pageSize() })
+    }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -67,7 +69,8 @@ internal fun BranchSwitcherPopup(
             .onPreviewKeyEvent { event -> handleKeyEvent(event, model, keys, onClose, onResult) },
     ) {
         model.branches.head?.let { head ->
-            HeadLine(head, fetchStatus = fetchStatusOf(model.fetching, model.branches.fetchedAt, model.openedAt).takeIf { model.branches.canFetch })
+            val fetchStatus = fetchStatusOf(model.fetching, model.branches.fetchedAt, model.openedAt)
+            HeadLine(head, fetchStatus = fetchStatus.takeIf { model.branches.canFetch })
             Spacer(Modifier.height(Dimens.SectionSpacing))
         }
 
@@ -250,9 +253,18 @@ private fun Footer(item: BranchItem?, back: Hint?) {
         (listOfNotNull(hintFor(item)) + secondaryHintsFor(item) + listOfNotNull(back)).map(::hintTextOf)
     }
     val location = remember(item) { (item as? BranchItem.Local)?.worktree?.let(FileUtil::getLocationRelativeToUserHome) }
+    val summary = remember(item) { summaryTextOf(item) }
+
+    Text(
+        text = summary,
+        color = secondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = Dimens.TextInset, end = Dimens.TextInset),
+    )
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = Dimens.TextInset, end = Dimens.TextInset),
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.BadgeGap, start = Dimens.TextInset, end = Dimens.TextInset),
         horizontalArrangement = Arrangement.spacedBy(Dimens.HintGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {

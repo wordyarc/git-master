@@ -1,5 +1,7 @@
 package dev.ashenarx.git.master.model
 
+data class CommitSummary(val subject: String, val author: String)
+
 data class Tracking(val ahead: Int = 0, val behind: Int = 0, val isGone: Boolean = false) {
     companion object {
         val NONE = Tracking()
@@ -25,6 +27,8 @@ sealed interface BranchItem {
         val lastCommit: Long? = null,
         val tracking: Tracking = Tracking.NONE,
         val isMerged: Boolean = false,
+        val summary: CommitSummary? = null,
+        val stashes: Int = 0,
     ) : Branch {
         override val id: String get() = "local:$name"
 
@@ -33,7 +37,12 @@ sealed interface BranchItem {
         val isStale: Boolean get() = isMerged || tracking.isGone
     }
 
-    data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Branch {
+    data class Remote(
+        override val name: String,
+        val remote: String,
+        val lastCommit: Long? = null,
+        val summary: CommitSummary? = null,
+    ) : Branch {
         override val id: String get() = "remote:$name"
 
         override val localName: String get() = name.removePrefix("$remote/")

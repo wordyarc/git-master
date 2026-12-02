@@ -5,6 +5,9 @@ import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.dvcs.repo.Repository
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.impl.ProjectUtil
+import com.intellij.notification.NotificationAction
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.components.service
@@ -35,6 +38,7 @@ import git4idea.fetch.GitFetchSupport
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
 import git4idea.repo.GitRepositoryManager
+import git4idea.ui.GitUnstashDialog
 import git4idea.ui.branch.GitBranchManager
 import git4idea.validators.GitRefNameValidator
 import kotlinx.coroutines.CompletableDeferred
@@ -61,13 +65,11 @@ class GitBranches internal constructor(private val project: Project, private val
             coroutineScope {
                 val recent = async { readCheckoutReflog(project, root) }
                 val refs = async { readRefStates(project, root) }
+                val stashes = async { readStashes(project, root) }
                 val flowConfig = readGitFlowConfig(project, root)
                 val bases = baseRefsOf(flowConfig)
-                val merged = readMergedBranches(project, root, bases)
-                val states = refs.await()
-                val baseTips = bases.mapNotNullTo(HashSet()) { states[it]?.hash }
-                val stale = merged.filterTo(HashSet()) { states["refs/heads/$it"]?.hash !in baseTips }
-                BranchHistory(recent.await(), states, lastFetch(), flowConfig, stale)
+                val merged = readMergedBranches(project, root, bases).apartFromTipsOf(bases, refs.await())
+                BranchHistory(recent.await(), refs.await(), lastFetch(), flowConfig, merged, stashes.await())
             }
         }
         project.service<BranchHistoryCache>()[root] = history
@@ -127,8 +129,9 @@ class GitBranches internal constructor(private val project: Project, private val
 
         when (outcome) {
             is SwitchOutcome.Checkout -> {
-                val name = outcome.branch.name
-                brancher.checkout(name, false, targets { it.hasLocal(name) }, null)
+                val branch = outcome.branch
+                val afterCheckout = Runnable { offerStashes(branch) }.takeIf { branch.stashes > 0 }
+                brancher.checkout(branch.name, false, targets { it.hasLocal(branch.name) }, afterCheckout)
             }
 
             is SwitchOutcome.Track -> {
@@ -152,7 +155,9 @@ class GitBranches internal constructor(private val project: Project, private val
 
             is SwitchOutcome.Rebase -> brancher.rebase(targets { it.hasBranch(outcome.branch) }, outcome.branch)
 
-            is SwitchOutcome.Rename -> brancher.renameBranch(outcome.branch, outcome.name, targets { it.hasLocal(outcome.branch) })
+            is SwitchOutcome.Rename -> {
+                brancher.renameBranch(outcome.branch, outcome.name, targets { it.hasLocal(outcome.branch) })
+            }
 
             is SwitchOutcome.Delete -> brancher.deleteBranch(outcome.branch, targets { it.hasLocal(outcome.branch) })
 
@@ -178,6 +183,20 @@ class GitBranches internal constructor(private val project: Project, private val
                 brancher.checkoutNewBranchStartingFrom(name, commit.asString(), listOf(repository), null)
             }
         }
+    }
+
+    private fun offerStashes(branch: BranchItem.Local) {
+        if (repository.currentBranch?.name != branch.name) return
+
+        val message = GitMasterBundle.message("stash.notification", branch.stashes, branch.name)
+        NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP)
+            .createNotification(message, NotificationType.INFORMATION)
+            .addAction(
+                NotificationAction.createSimpleExpiring(GitMasterBundle.message("stash.notification.unstash")) {
+                    GitUnstashDialog.showUnstashDialog(project, listOf(repository.root), repository.root)
+                },
+            )
+            .notify(project)
     }
 
     private fun openWorktree(path: Path) {
@@ -213,10 +232,13 @@ class GitBranches internal constructor(private val project: Project, private val
                     lastCommit = history.refs[branch.fullName]?.lastCommit,
                     tracking = history.refs[branch.fullName]?.tracking ?: Tracking.NONE,
                     isMerged = branch.name in history.merged,
+                    summary = history.refs[branch.fullName]?.summary,
+                    stashes = history.stashes[branch.name] ?: 0,
                 )
             },
             remote = branches.remoteBranches.map { branch ->
-                BranchItem.Remote(branch.nameForLocalOperations, branch.remote.name, history.refs[branch.fullName]?.lastCommit)
+                val state = history.refs[branch.fullName]
+                BranchItem.Remote(branch.nameForLocalOperations, branch.remote.name, state?.lastCommit, state?.summary)
             },
             recent = history.recent,
             grouped = GitVcsSettings.getInstance(project).branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
@@ -228,8 +250,9 @@ class GitBranches internal constructor(private val project: Project, private val
 
     private fun flowOf(history: BranchHistory): GitFlow? = gitFlowOf(history.flowConfig, branchNames())
 
-    private fun branchNames(): Set<String> =
-        (repository.branches.localBranches.map { it.name } + repository.branches.remoteBranches.map { it.nameForRemoteOperations }).toSet()
+    private fun branchNames(): Set<String> = with(repository.branches) {
+        localBranches.mapTo(HashSet()) { it.name } + remoteBranches.map { it.nameForRemoteOperations }
+    }
 
     private fun baseRefsOf(flowConfig: Map<String, String>): List<String> {
         val bases = baseBranchesOf(gitFlowOf(flowConfig, branchNames()))

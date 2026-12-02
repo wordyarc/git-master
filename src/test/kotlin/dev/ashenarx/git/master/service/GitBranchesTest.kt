@@ -1,6 +1,8 @@
 package dev.ashenarx.git.master.service
 
 import com.intellij.dvcs.branch.GroupingKey
+import com.intellij.notification.Notification
+import com.intellij.notification.Notifications
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
@@ -8,6 +10,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.CommitSummary
 import dev.ashenarx.git.master.model.GitFlow
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.Issue
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
@@ -337,6 +341,46 @@ class GitBranchesTest {
         sandbox.branches.delete(listOf("alpha", "beta"))
 
         while (git(sandbox.root, "branch", "--list", "alpha", "beta").isNotBlank()) delay(POLL)
+    }
+
+    @Test
+    fun `a branch is collected with the stashes made on it and its last commit`() = timeoutRunBlocking(TIMEOUT) {
+        stashOn("alpha")
+        sandbox.repository.update()
+
+        val alpha = sandbox.branches.collect().local.single { it.name == "alpha" }
+
+        assertEquals(1, alpha.stashes)
+        assertEquals(CommitSummary("Initial commit", "Test"), alpha.summary)
+    }
+
+    @Test
+    fun `checking out a branch with a stash on it offers to unstash`(@TestDisposable disposable: Disposable) = timeoutRunBlocking(TIMEOUT) {
+        stashOn("alpha")
+        sandbox.repository.update()
+        val offered = CompletableDeferred<Notification>()
+        sandbox.project.messageBus.connect(disposable).subscribe(
+            Notifications.TOPIC,
+            object : Notifications {
+                override fun notify(notification: Notification) {
+                    if (notification.groupId == NOTIFICATION_GROUP) offered.complete(notification)
+                }
+            },
+        )
+        val alpha = sandbox.branches.collect().local.single { it.name == "alpha" }
+
+        sandbox.branches.perform(SwitchOutcome.Checkout(alpha))
+
+        val notification = offered.await()
+        assertEquals("A stash was saved on alpha", notification.content)
+        assertEquals(listOf("Unstash…"), notification.actions.map { it.templateText })
+    }
+
+    private fun stashOn(branch: String) {
+        git(sandbox.root, "checkout", branch)
+        sandbox.root.resolve("draft.txt").writeText("half done")
+        git(sandbox.root, "stash", "push", "--include-untracked", "--message", "half done")
+        git(sandbox.root, "checkout", "main")
     }
 
     private suspend fun worktreeOf(branch: String): String? =

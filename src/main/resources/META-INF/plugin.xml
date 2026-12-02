@@ -27,7 +27,8 @@
         <code>release/</code> collapse into one folder row. <kbd>Enter</kbd> or <kbd>Right</kbd> on a folder lists its
         branches, <kbd>Esc</kbd> or <kbd>Left</kbd> returns to it, and typing <code>feature/</code> narrows the list
         to that folder. Folders follow the IDE's <b>Group By Directory</b> option. Each row shows how long ago the
-        branch was last committed to.<br/>
+        branch was last committed to, and the footer names that commit and its author. A branch with stashes on it is
+        marked, and checking it out offers to unstash.<br/>
         <br/>
         Rows count the commits a branch is behind and ahead of its upstream and mark a branch whose upstream was deleted
         as <i>gone</i>. The header says when the remote branches were last fetched. A name that matches no branch offers

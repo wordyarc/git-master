@@ -1,6 +1,8 @@
 package dev.ashenarx.git.master.ui
 
 import com.intellij.testFramework.junit5.TestApplication
+import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.CommitSummary
 import dev.ashenarx.git.master.model.Tracking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -31,6 +33,21 @@ class MarksTest {
             listOf(Mark("gone", "The branch it tracks was deleted from the remote")),
             syncMarksOf(hasIncoming = false, hasOutgoing = false, tracking = Tracking(isGone = true)),
         )
+    }
+
+    @Test
+    fun `a branch with stashes on it says how many`() {
+        assertEquals(listOf(Mark("stash", "A stash was saved on this branch")), branchMarksOf(local("feature").copy(stashes = 1)))
+        assertEquals(listOf(Mark("3 stashes", "3 stashes were saved on this branch")), branchMarksOf(local("feature").copy(stashes = 3)))
+    }
+
+    @Test
+    fun `the footer names the last commit of the selected branch and its author`() {
+        val summary = CommitSummary("Fix token refresh", "Anna")
+
+        assertEquals("Fix token refresh · Anna", summaryTextOf(local("feature").copy(summary = summary)))
+        assertEquals("Fix token refresh · Anna", summaryTextOf(remote("origin/feature").copy(summary = summary)))
+        assertEquals("", summaryTextOf(BranchItem.Folder("feature/", size = 3)), "the line stays, empty, so the footer does not jump")
     }
 
     @Test
