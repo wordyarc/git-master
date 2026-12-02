@@ -3,6 +3,14 @@ name: Release
 on:
   push:
     tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      skip-marketplace:
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -10,6 +18,9 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 defaults:
   run:
@@ -26,13 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Check the tagged commit
         id: check
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           fail() {
             echo "::error::$1"
@@ -68,10 +78,12 @@ jobs:
     name: Build
     needs: check
     uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.check.outputs.commit }}
 
   publish:
     name: Publish
-    needs: build
+    needs: [ check, build ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -98,6 +110,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.check.outputs.commit }}
           persist-credentials: false
 
       - name: Read the Java version
@@ -139,6 +152,7 @@ jobs:
           overwrite: true
 
       - name: Publish to JetBrains Marketplace
+        if: ${{ !inputs.skip-marketplace }}
         env:
           CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
@@ -154,6 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.check.outputs.commit }}
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -165,7 +180,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.check.outputs.version }}
           CERTIFICATE_SUBJECT: ${{ needs.publish.outputs.certificate-subject }}
           CERTIFICATE_FINGERPRINT: ${{ needs.publish.outputs.certificate-fingerprint }}
