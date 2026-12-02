@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" fill="none">
+  <rect x="2" y="2" width="1276" height="796" rx="16" fill="#8B949E" fill-opacity="0.08" stroke="#8B949E" stroke-width="4" stroke-dasharray="16 12"/>
+  <g fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+    <text x="640" y="380" font-size="56" font-weight="600">Screenshot: Popup</text>
+    <text x="640" y="450" font-size="32">Recent branches with the previous one selected</text>
+  </g>
+</svg>

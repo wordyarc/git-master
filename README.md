@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo_dark.svg">
-    <img src="docs/logo.svg" width="112" height="112" alt="Git Master logo">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo_dark.svg">
+    <img src="docs/images/logo.svg" width="112" height="112" alt="Git Master logo">
   </picture>
 </p>
 
@@ -23,6 +23,14 @@ search tolerates typos and corrects the keyboard layout.
 ## Installation
 
 In the IDE, open **Settings | Plugins | Marketplace**, search for **Git Master** and click **Install**.
+
+## Screenshots
+
+![Recently checked out branches in the popup, with the previous branch selected](docs/images/popup.svg)
+
+![Local and remote branches found by the typed search](docs/images/search.svg)
+
+![The actions for the selected branch, opened with Alt+Enter](docs/images/actions.svg)
 
 ## Shortcuts
 
