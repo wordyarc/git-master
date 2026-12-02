@@ -1,6 +1,8 @@
 package dev.ashenarx.git.master.ui
 
+import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.service.GitBranches
 
 internal interface BranchActions {
@@ -11,6 +13,10 @@ internal interface BranchActions {
     suspend fun fetch()
 
     fun newBranchName(query: String): String?
+
+    fun issueOf(branch: String): Issue?
+
+    fun toggleFavorite(branch: BranchItem.Local)
 }
 
 internal class PlatformBranchActions(private val branches: GitBranches) : BranchActions {
@@ -22,4 +28,8 @@ internal class PlatformBranchActions(private val branches: GitBranches) : Branch
     override suspend fun fetch() = branches.fetch()
 
     override fun newBranchName(query: String): String? = branches.newBranchName(query)
+
+    override fun issueOf(branch: String): Issue? = branches.issueOf(branch)
+
+    override fun toggleFavorite(branch: BranchItem.Local) = branches.setFavorite(branch.name, !branch.isFavorite)
 }

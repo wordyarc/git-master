@@ -2,11 +2,14 @@ package dev.ashenarx.git.master.service
 
 import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.vcs.IssueNavigationConfiguration
+import com.intellij.openapi.vcs.IssueNavigationLink
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.Head
+import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.Tracking
 import git4idea.config.GitVcsSettings
@@ -227,10 +230,58 @@ class GitBranchesTest {
         assertTrue(after.remote.none { it.name == "origin/fix" }, "the fetch prunes what the remote no longer has")
     }
 
+    @Test
+    fun `deleting a branch removes it from the repository`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.perform(SwitchOutcome.Delete("alpha"))
+
+        while (git(sandbox.root, "branch", "--list", "alpha").isNotBlank()) delay(POLL)
+    }
+
+    @Test
+    fun `renaming a branch keeps its commits under the new name`() = timeoutRunBlocking(TIMEOUT) {
+        val tip = git(sandbox.root, "rev-parse", "untouched").trim()
+
+        sandbox.branches.perform(SwitchOutcome.Rename("untouched", "feature/renamed"))
+
+        while (git(sandbox.root, "branch", "--list", "feature/renamed").isBlank()) delay(POLL)
+        assertEquals(tip, git(sandbox.root, "rev-parse", "feature/renamed").trim())
+        assertEquals("", git(sandbox.root, "branch", "--list", "untouched").trim())
+    }
+
+    @Test
+    fun `merging a branch brings its commits into the current one`() = timeoutRunBlocking(TIMEOUT) {
+        val tip = git(sandbox.root, "rev-parse", "untouched").trim()
+
+        sandbox.branches.perform(SwitchOutcome.Merge("untouched", isLocal = true))
+
+        while (git(sandbox.root, "rev-parse", "main").trim() != tip) delay(POLL)
+    }
+
+    @Test
+    fun `a favorite set from the popup is what the IDE shows as favorite`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.setFavorite("alpha", true)
+
+        assertTrue(sandbox.branches.snapshot().local.single { it.name == "alpha" }.isFavorite)
+
+        sandbox.branches.setFavorite("alpha", false)
+
+        assertFalse(sandbox.branches.snapshot().local.single { it.name == "alpha" }.isFavorite)
+    }
+
+    @Test
+    fun `an issue is found in a branch name the way the IDE links issues in commit messages`() {
+        val navigation = IssueNavigationConfiguration.getInstance(sandbox.project)
+        navigation.links = listOf(IssueNavigationLink("[A-Z]+-\\d+", "https://tracker/\$0"))
+
+        assertEquals(Issue("TASK-123", "https://tracker/TASK-123"), sandbox.branches.issueOf("feature/TASK-123-login"))
+        assertNull(sandbox.branches.issueOf("feature/login"))
+    }
+
     private suspend fun worktreeOf(branch: String): String? =
         sandbox.branches.collect().local.single { it.name == branch }.worktree
 
     private companion object {
         val TIMEOUT = 60.seconds
+        const val POLL = 50L
     }
 }

@@ -1,6 +1,8 @@
 package dev.ashenarx.git.master.ui
 
+import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.Issue
 import kotlinx.coroutines.CompletableDeferred
 
 internal class FakeBranchActions(
@@ -17,6 +19,9 @@ internal class FakeBranchActions(
     var fetched: BranchList? = null
     var fetches = 0
         private set
+
+    var issues: Map<String, Issue> = emptyMap()
+    val favorites = mutableListOf<BranchItem.Local>()
 
     override fun snapshot(): BranchList = snapshot
 
@@ -35,6 +40,12 @@ internal class FakeBranchActions(
 
     fun publish(branches: BranchList) {
         this.branches = branches
+    }
+
+    override fun issueOf(branch: String): Issue? = issues[branch]
+
+    override fun toggleFavorite(branch: BranchItem.Local) {
+        favorites += branch
     }
 
     override fun newBranchName(query: String): String? =

@@ -232,6 +232,18 @@ class PopupKeysTest {
         assertEquals(0, closed, "the popup stays open to show what the fetch brings in")
     }
 
+    @Test
+    fun `alt-enter opens the actions of the selected branch instead of checking it out`() {
+        assertTrue(handle(event(Key.Enter, alt = true)))
+
+        assertTrue(model.mode is PopupMode.Actions, "got ${model.mode}")
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+
+        assertTrue(press(Key.Escape))
+        assertEquals(PopupMode.Branches, model.mode)
+        assertEquals(0, closed, "Escape steps back out of the actions before it closes anything")
+    }
+
     private fun foldedModel(): BranchSwitcherModel =
         BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined).also { it.load() }
 

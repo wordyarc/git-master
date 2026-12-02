@@ -1,0 +1,23 @@
+package dev.ashenarx.git.master.ui
+
+import dev.ashenarx.git.master.GitMasterBundle
+import dev.ashenarx.git.master.model.BranchAction
+import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.Head
+import dev.ashenarx.git.master.model.Issue
+
+internal fun actionLabel(action: BranchAction, target: BranchItem.Branch, head: Head?, issue: Issue?): String {
+    val current = head?.name.orEmpty()
+
+    return when (action) {
+        BranchAction.COMPARE -> GitMasterBundle.message("action.compare", current)
+        BranchAction.SHOW_DIFF -> GitMasterBundle.message("action.show.diff")
+        BranchAction.OPEN_ISSUE -> GitMasterBundle.message("action.open.issue", issue?.id.orEmpty())
+        BranchAction.MERGE -> GitMasterBundle.message("action.merge", target.name, current)
+        BranchAction.REBASE -> GitMasterBundle.message("action.rebase", current, target.name)
+        BranchAction.FAVORITE ->
+            GitMasterBundle.message(if ((target as? BranchItem.Local)?.isFavorite == true) "action.favorite.remove" else "action.favorite.add")
+        BranchAction.RENAME -> GitMasterBundle.message("action.rename")
+        BranchAction.DELETE -> GitMasterBundle.message("action.delete")
+    }
+}

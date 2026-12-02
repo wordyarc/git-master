@@ -12,12 +12,16 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.thisLogger
+import dev.ashenarx.git.master.model.BranchAction
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.BranchMatcher
 import dev.ashenarx.git.master.model.BranchRows
 import dev.ashenarx.git.master.model.Choice
 import dev.ashenarx.git.master.model.Ranking
 import dev.ashenarx.git.master.model.SwitchOutcome
+import dev.ashenarx.git.master.model.actionsFor
+import dev.ashenarx.git.master.model.isTaken
 import dev.ashenarx.git.master.model.matching
 import dev.ashenarx.git.master.model.moveSelection
 import dev.ashenarx.git.master.model.pageSelection
@@ -52,13 +56,20 @@ internal class BranchSwitcherModel(
     var fetching: Boolean by mutableStateOf(false)
         private set
 
+    var mode: PopupMode by mutableStateOf(PopupMode.Branches)
+        private set
+
     private var choice: Choice? by mutableStateOf(null)
 
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val ranking: Ranking by derivedStateOf {
         val text = query
-        branches.matching(text, actions.newBranchName(text), offerFetch = branches.needsFetch(openedAt))
+        when (val current = mode) {
+            PopupMode.Branches -> branches.matching(text, actions.newBranchName(text), offerFetch = branches.needsFetch(openedAt))
+            is PopupMode.Actions -> Ranking(BranchRows(actions = current.actionsMatching(text)), emptyMap(), top = null)
+            is PopupMode.Renaming -> Ranking(BranchRows(rename = renaming(current.target, text)), emptyMap(), top = null)
+        }
     }
 
     val rows: BranchRows by derivedStateOf { ranking.rows }
@@ -126,9 +137,79 @@ internal class BranchSwitcherModel(
             is BranchItem.Folder -> queryState.setTextAndPlaceCursorAtEnd(item.name)
             is BranchItem.Switchable -> onResult(SwitchOutcome.of(item))
             is BranchItem.Fetch -> fetch()
+            is BranchItem.Action -> run(item.action, onResult)
             is BranchItem.Current -> Unit
         }
     }
+
+    fun openActions(): Boolean {
+        if (mode != PopupMode.Branches) return false
+        val target = selectedItem as? BranchItem.Branch ?: return false
+
+        mode = PopupMode.Actions(target, actions.issueOf(target.name), Origin(query, selectedId))
+        queryState.clearText()
+        return true
+    }
+
+    fun labelOf(action: BranchAction): String {
+        val current = mode as? PopupMode.Actions ?: return action.name
+        return actionLabel(action, current.target, branches.head, current.issue)
+    }
+
+    fun back(): Boolean = when (val current = mode) {
+        PopupMode.Branches -> clearQuery()
+
+        is PopupMode.Actions -> {
+            if (query.isNotEmpty()) queryState.clearText() else returnTo(current.origin)
+            true
+        }
+
+        is PopupMode.Renaming -> {
+            mode = current.previous
+            queryState.clearText()
+            select(BranchItem.Action(BranchAction.RENAME).id)
+            true
+        }
+    }
+
+    private fun run(action: BranchAction, onResult: (SwitchOutcome) -> Unit) {
+        val current = mode as? PopupMode.Actions ?: return
+        val target = current.target
+
+        when (action) {
+            BranchAction.FAVORITE -> (target as? BranchItem.Local)?.let { toggleFavorite(it, current.origin) }
+            BranchAction.RENAME -> (target as? BranchItem.Local)?.let { rename(it, current) }
+            else -> SwitchOutcome.of(action, target, current.issue)?.let(onResult)
+        }
+    }
+
+    private fun toggleFavorite(branch: BranchItem.Local, origin: Origin) {
+        actions.toggleFavorite(branch)
+        returnTo(origin)
+        refresh()
+    }
+
+    private fun rename(branch: BranchItem.Local, from: PopupMode.Actions) {
+        mode = PopupMode.Renaming(branch, previous = from)
+        queryState.setTextAndPlaceCursorAtEnd(branch.name)
+    }
+
+    private fun returnTo(origin: Origin) {
+        mode = PopupMode.Branches
+        queryState.setTextAndPlaceCursorAtEnd(origin.query)
+        select(origin.selectedId)
+    }
+
+    private fun PopupMode.Actions.actionsMatching(text: String): List<BranchItem.Action> {
+        val matcher = text.takeIf { it.isNotBlank() }?.let(::BranchMatcher)
+
+        return actionsFor(target, branches.head, issue)
+            .filter { matcher == null || matcher.match(actionLabel(it, target, branches.head, issue)) != null }
+            .map(BranchItem::Action)
+    }
+
+    private fun renaming(branch: BranchItem.Local, text: String): BranchItem.Rename? =
+        actions.newBranchName(text)?.takeUnless { branches.isTaken(it) }?.let { BranchItem.Rename(it, from = branch.name) }
 
     fun enterSelectedFolder(): Boolean {
         val selected = selectedItem as? BranchItem.Folder ?: return false

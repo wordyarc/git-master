@@ -36,6 +36,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.UIUtil
 import dev.ashenarx.git.master.GitMasterBundle
+import dev.ashenarx.git.master.model.BranchAction
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.ageOf
 import dev.ashenarx.git.master.model.leafStart
@@ -78,6 +79,7 @@ internal fun BranchRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fetching: Boolean = false,
+    label: String = "",
 ) {
     val style = JewelTheme.simpleListItemStyle
     val isInteractive = item !is BranchItem.Current
@@ -105,7 +107,7 @@ internal fun BranchRow(
             .padding(style.metrics.innerPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(key = iconOf(item), contentDescription = iconDescriptionOf(item))
+        iconOf(item)?.let { Icon(key = it, contentDescription = iconDescriptionOf(item)) } ?: Spacer(Modifier.width(Dimens.IconSize))
         Spacer(Modifier.width(Dimens.IconGap))
 
         when (item) {
@@ -129,6 +131,16 @@ internal fun BranchRow(
                 Spacer(Modifier.width(Dimens.MetadataGap))
                 Text(GitMasterBundle.message("popup.current"), color = secondary, maxLines = 1)
             }
+
+            is BranchItem.Action -> Text(label, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+
+            is BranchItem.Rename -> Text(
+                text = GitMasterBundle.message("popup.rename.to", item.from, item.name),
+                color = primary,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                modifier = Modifier.weight(1f),
+            )
 
             is BranchItem.Fetch -> Text(
                 text = GitMasterBundle.message(if (fetching) "popup.fetching" else "popup.fetch"),
@@ -237,12 +249,25 @@ internal fun SyncMarks(marks: List<Mark>, color: Color) {
     }
 }
 
-private fun iconOf(item: BranchItem): IconKey = when (item) {
+private fun iconOf(item: BranchItem): IconKey? = when (item) {
     is BranchItem.Local -> if (item.isFavorite) AllIconsKeys.Nodes.Favorite else AllIconsKeys.Vcs.BranchNode
     is BranchItem.Remote, is BranchItem.Current -> AllIconsKeys.Vcs.BranchNode
     is BranchItem.New -> AllIconsKeys.General.Add
     is BranchItem.Folder -> AllIconsKeys.Nodes.Folder
     is BranchItem.Fetch -> AllIconsKeys.Vcs.Fetch
+    is BranchItem.Rename -> AllIconsKeys.Actions.Edit
+    is BranchItem.Action -> iconOf(item.action)
+}
+
+private fun iconOf(action: BranchAction): IconKey? = when (action) {
+    BranchAction.COMPARE -> AllIconsKeys.Vcs.History
+    BranchAction.SHOW_DIFF -> AllIconsKeys.Actions.Diff
+    BranchAction.OPEN_ISSUE -> AllIconsKeys.General.Web
+    BranchAction.MERGE -> AllIconsKeys.Vcs.Merge
+    BranchAction.REBASE -> null
+    BranchAction.FAVORITE -> AllIconsKeys.Nodes.Favorite
+    BranchAction.RENAME -> AllIconsKeys.Actions.Edit
+    BranchAction.DELETE -> AllIconsKeys.General.Delete
 }
 
 private fun iconDescriptionOf(item: BranchItem): String? =

@@ -19,3 +19,4 @@ The topmost section is published as the plugin's change notes.
 - Rows and the header count the commits a branch is behind and ahead of its upstream, and mark a branch whose upstream was deleted as <i>gone</i>.
 - The header says when the remote branches were last fetched, and the IDE's <b>Synchronize</b> shortcut fetches them without leaving the popup.
 - A name that matches no branch offers <b>Fetch and search again</b> before creating a branch, unless the remote branches were fetched in the last ten minutes.
+- <kbd>Alt</kbd>+<kbd>Enter</kbd> on a branch lists what else can be done with it: compare it with the current branch, show its diff with the working tree, merge it, rebase onto it, add it to favorites, rename it, delete it, or open the issue its name refers to.

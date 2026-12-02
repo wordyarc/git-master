@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.util.io.FileUtil
 import dev.ashenarx.git.master.GitMasterBundle
+import dev.ashenarx.git.master.model.BranchAction
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchRows
 import dev.ashenarx.git.master.model.Head
@@ -73,20 +74,22 @@ internal fun BranchSwitcherPopup(
         TextField(
             state = model.queryState,
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-            placeholder = { Text(GitMasterBundle.message("popup.search.placeholder")) },
+            placeholder = { Text(placeholderOf(model.mode)) },
         )
+
+        modeLineOf(model.mode)?.let { ModeLine(it) }
 
         Spacer(Modifier.height(Dimens.SectionSpacing))
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (model.rows.isEmpty) {
-                CenteredMessage(GitMasterBundle.message(if (model.query.isBlank()) "popup.empty" else "popup.no.matches"))
+                CenteredMessage(emptyMessageOf(model.mode, model.query))
             } else {
                 BranchRowList(model = model, listState = listState, onResult = onResult)
             }
         }
 
-        Footer(model.selectedItem, inFolder = model.folder != null)
+        Footer(model.selectedItem, back = backHintOf(model.mode, inFolder = model.folder != null))
     }
 }
 
@@ -107,6 +110,42 @@ private fun HeadLine(head: Head, fetchStatus: String?) {
         Spacer(Modifier.weight(1f))
         head.repository?.let { Text(it, color = secondary, maxLines = 1) }
         fetchStatus?.let { Text(it, color = secondary, maxLines = 1) }
+    }
+}
+
+private fun backHintOf(mode: PopupMode, inFolder: Boolean): Hint? = when {
+    mode != PopupMode.Branches -> RETURN_HINT
+    inFolder -> BACK_HINT
+    else -> null
+}
+
+private fun placeholderOf(mode: PopupMode): String = when (mode) {
+    PopupMode.Branches -> GitMasterBundle.message("popup.search.placeholder")
+    is PopupMode.Actions -> GitMasterBundle.message("popup.actions.placeholder")
+    is PopupMode.Renaming -> ""
+}
+
+private fun modeLineOf(mode: PopupMode): String? = when (mode) {
+    PopupMode.Branches -> null
+    is PopupMode.Actions -> mode.target.name
+    is PopupMode.Renaming -> GitMasterBundle.message("popup.rename.title", mode.target.name)
+}
+
+private fun emptyMessageOf(mode: PopupMode, query: String): String = when (mode) {
+    PopupMode.Branches -> GitMasterBundle.message(if (query.isBlank()) "popup.empty" else "popup.no.matches")
+    is PopupMode.Actions -> GitMasterBundle.message("popup.actions.no.matches")
+    is PopupMode.Renaming -> GitMasterBundle.message("popup.rename.prompt")
+}
+
+@Composable
+private fun ModeLine(text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = Dimens.TextInset, end = Dimens.TextInset),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(key = AllIconsKeys.Vcs.BranchNode, contentDescription = null)
+        Text(text, maxLines = 1, overflow = TextOverflow.StartEllipsis)
     }
 }
 
@@ -133,7 +172,9 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
         listState.reveal(first = rows.revealStart(selectedRow), last = selectedRow)
     }
 
-    val context = RowContext(model.highlights, selectedId, colors, model.openedAt, model.fetching) { model.activate(it, onResult) }
+    val context = RowContext(model.highlights, selectedId, colors, model.openedAt, model.fetching, model::labelOf) {
+        model.activate(it, onResult)
+    }
 
     VerticallyScrollableContainer(scrollState = listState, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -147,7 +188,7 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
                 branchRows(rows.remote, context)
             }
 
-            branchRows(listOfNotNull(rows.fetch, rows.new), context)
+            branchRows(listOfNotNull(rows.fetch, rows.new, rows.rename) + rows.actions, context)
         }
     }
 }
@@ -158,6 +199,7 @@ private class RowContext(
     val colors: RowColors,
     val now: Long,
     val fetching: Boolean,
+    val labelOf: (BranchAction) -> String,
     val onActivate: (BranchItem) -> Unit,
 )
 
@@ -172,6 +214,7 @@ private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContex
             onClick = { context.onActivate(item) },
             modifier = Modifier.padding(top = if (index == 0) spacing else 0.dp),
             fetching = context.fetching,
+            label = (item as? BranchItem.Action)?.let { context.labelOf(it.action) }.orEmpty(),
         )
     }
 }
@@ -196,9 +239,9 @@ private val BranchRows.leading: Int get() = if (current == null) 0 else 1
 private val BranchRows.remoteStart: Int get() = local.size + folders.size
 
 @Composable
-private fun Footer(item: BranchItem?, inFolder: Boolean) {
+private fun Footer(item: BranchItem?, back: Hint?) {
     val secondary = JewelTheme.globalColors.text.disabled
-    val hints = remember(item, inFolder) { listOfNotNull(hintFor(item), BACK_HINT.takeIf { inFolder }).map(::hintTextOf) }
+    val hints = remember(item, back) { listOfNotNull(hintFor(item), secondaryHintFor(item), back).map(::hintTextOf) }
     val location = remember(item) { (item as? BranchItem.Local)?.worktree?.let(FileUtil::getLocationRelativeToUserHome) }
 
     Row(

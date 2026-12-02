@@ -1,5 +1,6 @@
 package dev.ashenarx.git.master.ui
 
+import dev.ashenarx.git.master.model.BranchAction
 import dev.ashenarx.git.master.model.BranchItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,6 +16,14 @@ class PopupHintsTest {
         assertEquals("popup.hint.create", hintFor(BranchItem.New("feature", base = "main"))?.labelKey)
         assertEquals("popup.hint.folder", hintFor(BranchItem.Folder("feature/", size = 3))?.labelKey)
         assertEquals("popup.hint.fetch", hintFor(BranchItem.Fetch)?.labelKey)
+    }
+
+    @Test
+    fun `a branch also shows where its other actions are`() {
+        assertEquals("popup.hint.actions", secondaryHintFor(local("feature"))?.labelKey)
+        assertEquals("popup.hint.actions", secondaryHintFor(remote("origin/feature"))?.labelKey)
+        assertNull(secondaryHintFor(BranchItem.Folder("feature/", size = 3)))
+        assertNull(secondaryHintFor(BranchItem.New("feature", base = "main")))
     }
 
     @Test
@@ -36,7 +45,10 @@ class PopupHintsTest {
             BranchItem.New("feature", base = "main"),
             BranchItem.Folder("feature/", size = 3),
             BranchItem.Fetch,
-        ).mapNotNull { hintFor(it)?.labelKey } + BACK_HINT.labelKey
+            BranchItem.Action(BranchAction.DELETE),
+            BranchItem.Rename("feature", from = "fix"),
+        ).mapNotNull { hintFor(it)?.labelKey } + listOfNotNull(secondaryHintFor(local("feature"))).map { it.labelKey } +
+            BACK_HINT.labelKey + RETURN_HINT.labelKey
 
         assertEquals(HINT_LABEL_KEYS, shown)
     }

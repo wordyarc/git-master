@@ -5,6 +5,7 @@ import java.awt.Dimension
 import kotlin.math.roundToInt
 
 internal object Dimens {
+    val IconSize = 16.dp
     val IconGap = 6.dp
     val MetadataGap = 8.dp
     val BadgeGap = 4.dp

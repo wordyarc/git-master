@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import javax.swing.KeyStroke
 
@@ -559,6 +560,58 @@ class BranchSwitcherPopupTest {
         assertEquals(emptyList<SwitchOutcome>(), outcomes, "a fetch keeps the popup open")
     }
 
+    @Test
+    fun `alt-enter lists what can be done with the branch and escape returns to the list`() {
+        runInEdtAndWait {
+            popup(threeBranches()).use { scene ->
+                scene.frames()
+                assertTrue(scene.texts().any { it == "$ALT_ENTER actions" }, "the footer says where the actions are: ${scene.texts()}")
+
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("Compare with main"))
+                assertNotNull(scene.boundsOf("Delete"))
+                assertNotNull(scene.boundsOf("feature/popup"), "the line above the actions names the branch")
+                assertNull(scene.boundsOf("fix/login-redirect"), "the other branches are out of the way")
+                assertTrue(scene.texts().any { it == "$ESCAPE back" }, "got ${scene.texts()}")
+
+                scene.press(Key.Escape)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("fix/login-redirect"))
+                assertNull(scene.boundsOf("Compare with main"))
+            }
+        }
+
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun `a new name for the branch is typed into the field`() {
+        runInEdtAndWait {
+            popup(threeBranches()).use { scene ->
+                scene.frames()
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.click("Rename…")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("Rename feature/popup"))
+                assertNotNull(scene.boundsOf("Type a new name that no other branch has"))
+
+                scene.type("-v2")
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("Rename “feature/popup” to “feature/popup-v2”"))
+                scene.press(Key.Enter)
+            }
+        }
+
+        assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Rename("feature/popup", "feature/popup-v2")), outcomes)
+    }
+
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
     private fun popup(branches: BranchList, actions: FakeBranchActions = FakeBranchActions(branches)): PopupScene {
@@ -578,6 +631,7 @@ class BranchSwitcherPopupTest {
     private companion object {
         val ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))
         val ESCAPE: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
+        val ALT_ENTER: String = KeymapUtil.getKeystrokeText(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK))
 
         const val NOW = 1_800_000_000L
         const val HOUR = 3600L

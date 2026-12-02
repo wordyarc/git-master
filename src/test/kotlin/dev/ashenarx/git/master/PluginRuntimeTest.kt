@@ -95,6 +95,14 @@ class PluginRuntimeTest {
             "popup.fetch",
             "popup.fetching",
             "fetch.progress",
+            "popup.actions.placeholder",
+            "popup.actions.no.matches",
+            "popup.rename.prompt",
+            "action.show.diff",
+            "action.favorite.add",
+            "action.favorite.remove",
+            "action.rename",
+            "action.delete",
         ) + HINT_LABEL_KEYS
 
         for (key in keys) {

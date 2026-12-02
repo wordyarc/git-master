@@ -12,6 +12,8 @@ sealed interface BranchItem {
 
     sealed interface Switchable : BranchItem
 
+    sealed interface Branch : Switchable
+
     data class Local(
         override val name: String,
         val isFavorite: Boolean = false,
@@ -20,11 +22,11 @@ sealed interface BranchItem {
         val worktree: String? = null,
         val lastCommit: Long? = null,
         val tracking: Tracking = Tracking.NONE,
-    ) : Switchable {
+    ) : Branch {
         override val id: String get() = "local:$name"
     }
 
-    data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Switchable {
+    data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Branch {
         override val id: String get() = "remote:$name"
 
         val localName: String get() = name.removePrefix("$remote/")
@@ -32,6 +34,15 @@ sealed interface BranchItem {
 
     data class New(override val name: String, val base: String?) : Switchable {
         override val id: String get() = "new:$name"
+    }
+
+    data class Rename(override val name: String, val from: String) : Switchable {
+        override val id: String get() = "rename:$name"
+    }
+
+    data class Action(val action: BranchAction) : BranchItem {
+        override val id: String get() = "action:$action"
+        override val name: String get() = action.name
     }
 
     data class Folder(override val name: String, val size: Int) : BranchItem {

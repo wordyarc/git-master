@@ -15,6 +15,8 @@
         <ul>
             <li><kbd>Up</kbd> / <kbd>Down</kbd>, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> — move the selection</li>
             <li><kbd>Enter</kbd> or a click — check out the selected branch</li>
+            <li><kbd>Alt</kbd>+<kbd>Enter</kbd> — compare, diff, merge, rebase, rename, delete or favorite the branch,
+                or open the issue its name refers to</li>
             <li><kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder — list the branches in it</li>
             <li><kbd>Left</kbd> in a folder — return to all branches</li>
             <li><kbd>Esc</kbd> — clear the search, then close the popup</li>

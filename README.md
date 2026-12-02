@@ -23,6 +23,7 @@ keyboard-layout correction.
 | <kbd>Up</kbd> / <kbd>Down</kbd>                                      | Move the selection                        |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                            | Move the selection by a page              |
 | <kbd>Enter</kbd> or a click                                          | Check out the selected branch             |
+| <kbd>Alt</kbd>+<kbd>Enter</kbd>                                      | Show the actions for the selected branch  |
 | <kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder            | List the branches in the folder           |
 | <kbd>Left</kbd> in a folder                                          | Return to all branches                    |
 | <kbd>Esc</kbd>                                                       | Clear the search, then close the popup    |
@@ -53,6 +54,30 @@ A name that matches no branch may still be a branch someone pushed after your la
 were fetched in the last ten minutes, such a search offers **Fetch and search again** above the branch to create, and
 <kbd>Enter</kbd> fetches first. If the fetch brings the branch in, it is selected; otherwise the next <kbd>Enter</kbd>
 creates the new branch.
+
+## Branch actions
+
+<kbd>Alt</kbd>+<kbd>Enter</kbd> on a branch replaces the list with what can be done with that branch; typing narrows
+the actions by name and <kbd>Esc</kbd> returns to the list as it was.
+
+| Action                                  | Local branch | Remote branch |
+|-----------------------------------------|:------------:|:-------------:|
+| Compare with the current branch         |      ✓       |       ✓       |
+| Show Diff with Working Tree             |      ✓       |       ✓       |
+| Open the issue named in the branch      |      ✓       |       ✓       |
+| Merge into the current branch           |      ✓       |       ✓       |
+| Rebase the current branch onto it       |      ✓       |       ✓       |
+| Add to Favorites, Remove from Favorites |      ✓       |               |
+| Rename                                  |      ✓       |               |
+| Delete                                  |      ✓       |               |
+
+Merge and rebase need a current branch, so they are not offered on a detached head. A branch that is checked out in
+another worktree cannot be deleted from here. **Rename** takes the new name in the search field and refuses a name
+another branch already has. The issue is found with the patterns under **Settings | Version Control | Issue
+Navigation**, the same ones that turn issue numbers in commit messages into links.
+
+Everything except the favorite toggle closes the popup first and then runs through the IDE's Git integration, so
+deleting a branch shows the usual notification with **Restore**, and merging a local branch offers to delete it.
 
 ## Folders
 

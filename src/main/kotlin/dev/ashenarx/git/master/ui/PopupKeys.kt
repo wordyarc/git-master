@@ -46,8 +46,11 @@ internal fun handleKeyEvent(
         Key.PageUp -> model.moveSelectionByPage(delta = -keys.pageSize())
         Key.DirectionRight -> if (event.hasModifiers || !model.enterSelectedFolder()) return false
         Key.DirectionLeft -> if (event.hasModifiers || !model.leaveFolder()) return false
-        Key.Enter, Key.NumPadEnter -> model.selectedItem?.let { model.activate(it, onResult) }
-        Key.Escape -> if (!model.clearQuery()) onClose()
+        Key.Enter, Key.NumPadEnter -> when {
+            event.isAltPressed -> model.openActions()
+            else -> model.selectedItem?.let { model.activate(it, onResult) }
+        }
+        Key.Escape -> if (!model.back()) onClose()
         Key.Tab -> Unit
         else -> return false
     }

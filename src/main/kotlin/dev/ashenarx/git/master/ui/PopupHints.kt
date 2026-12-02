@@ -6,6 +6,7 @@ import dev.ashenarx.git.master.model.AgeUnit
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.Tracking
 import dev.ashenarx.git.master.model.ageOf
+import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import javax.swing.KeyStroke
 
@@ -18,9 +19,15 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     is BranchItem.New -> Hint(ENTER, "popup.hint.create")
     is BranchItem.Folder -> Hint(ENTER, "popup.hint.folder")
     is BranchItem.Fetch -> Hint(ENTER, "popup.hint.fetch")
+    is BranchItem.Action -> Hint(ENTER, "popup.hint.run")
+    is BranchItem.Rename -> Hint(ENTER, "popup.hint.rename")
 }
 
+internal fun secondaryHintFor(item: BranchItem?): Hint? = Hint(ALT_ENTER, "popup.hint.actions").takeIf { item is BranchItem.Branch }
+
 internal val BACK_HINT = Hint(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "popup.hint.back")
+
+internal val RETURN_HINT = Hint(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "popup.hint.return")
 
 internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.checkout",
@@ -29,7 +36,11 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.create",
     "popup.hint.folder",
     "popup.hint.fetch",
+    "popup.hint.run",
+    "popup.hint.rename",
+    "popup.hint.actions",
     "popup.hint.back",
+    "popup.hint.return",
 )
 
 internal data class Mark(val text: String, val description: String)
@@ -64,6 +75,8 @@ internal fun ageText(age: Age?): String = when (age?.unit) {
 }
 
 private val ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)
+
+private val ALT_ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK)
 
 private const val INCOMING_MARK = "↓"
 

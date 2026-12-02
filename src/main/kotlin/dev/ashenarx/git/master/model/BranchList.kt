@@ -66,14 +66,16 @@ fun branchListOf(
 }
 
 data class BranchRows(
-    val local: List<BranchItem.Local>,
+    val local: List<BranchItem.Local> = emptyList(),
     val folders: List<BranchItem.Folder> = emptyList(),
     val remote: List<BranchItem.Remote> = emptyList(),
     val new: BranchItem.New? = null,
     val current: BranchItem.Current? = null,
     val fetch: BranchItem.Fetch? = null,
+    val rename: BranchItem.Rename? = null,
+    val actions: List<BranchItem.Action> = emptyList(),
 ) {
-    val all: List<BranchItem> = local + folders + remote + listOfNotNull(fetch, new)
+    val all: List<BranchItem> = local + folders + remote + listOfNotNull(fetch, new, rename) + actions
 
     val isEmpty: Boolean get() = all.isEmpty() && current == null
 }
@@ -123,7 +125,7 @@ private fun BranchList.hasFolder(folder: String): Boolean =
         local.any { it.name.startsWith(folder) } ||
         remote.any { it.localName.startsWith(folder) }
 
-private fun BranchList.isTaken(name: String): Boolean =
+internal fun BranchList.isTaken(name: String): Boolean =
     head?.name?.clashesWith(name) == true || local.any { it.name clashesWith name } || remote.any { it.localName == name }
 
 private val WHOLE_FOLDER = Match(degree = 0, ranges = emptyList())

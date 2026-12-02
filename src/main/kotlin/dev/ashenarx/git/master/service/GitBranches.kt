@@ -3,6 +3,7 @@ package dev.ashenarx.git.master.service
 import com.intellij.dvcs.DvcsUtil
 import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.dvcs.repo.Repository
+import com.intellij.ide.BrowserUtil
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
@@ -10,11 +11,13 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
+import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.Tracking
 import dev.ashenarx.git.master.model.branchListOf
@@ -22,6 +25,7 @@ import git4idea.branch.GitBranchIncomingOutgoingManager
 import git4idea.branch.GitBranchType
 import git4idea.branch.GitBranchUtil
 import git4idea.branch.GitBrancher
+import git4idea.branch.GitBrancher.DeleteOnMergeOption
 import git4idea.config.GitVcsSettings
 import git4idea.fetch.GitFetchResult
 import git4idea.fetch.GitFetchSupport
@@ -90,6 +94,14 @@ class GitBranches internal constructor(private val project: Project, private val
         done.await()
     }
 
+    fun issueOf(branch: String): Issue? =
+        IssueNavigationConfiguration.getInstance(project).findIssueLinks(branch).firstOrNull()
+            ?.let { Issue(id = it.range.substring(branch), url = it.targetUrl) }
+
+    fun setFavorite(branch: String, favorite: Boolean) {
+        project.service<GitBranchManager>().setFavorite(GitBranchType.LOCAL, repository, branch, favorite)
+    }
+
     fun onChange(parent: Disposable, listener: () -> Unit) {
         project.messageBus.connect(parent).subscribe(
             GitRepository.GIT_REPO_CHANGE,
@@ -115,6 +127,23 @@ class GitBranches internal constructor(private val project: Project, private val
             is SwitchOutcome.Create -> brancher.checkoutNewBranch(outcome.name, targets { !it.hasLocal(outcome.name) })
 
             is SwitchOutcome.OpenWorktree -> openWorktree(Path.of(outcome.path))
+
+            is SwitchOutcome.Compare -> brancher.compare(outcome.branch, targets { it.hasBranch(outcome.branch) })
+
+            is SwitchOutcome.ShowDiff -> brancher.showDiffWithLocal(outcome.branch, targets { it.hasBranch(outcome.branch) })
+
+            is SwitchOutcome.Merge -> repository.branches.findBranchByName(outcome.branch)?.let { reference ->
+                val deleteOnMerge = if (outcome.isLocal) DeleteOnMergeOption.PROPOSE else DeleteOnMergeOption.NOTHING
+                brancher.merge(reference, deleteOnMerge, targets { it.hasBranch(outcome.branch) })
+            }
+
+            is SwitchOutcome.Rebase -> brancher.rebase(targets { it.hasBranch(outcome.branch) }, outcome.branch)
+
+            is SwitchOutcome.Rename -> brancher.renameBranch(outcome.branch, outcome.name, targets { it.hasLocal(outcome.branch) })
+
+            is SwitchOutcome.Delete -> brancher.deleteBranch(outcome.branch, targets { it.hasLocal(outcome.branch) })
+
+            is SwitchOutcome.OpenIssue -> BrowserUtil.browse(outcome.url)
         }
     }
 
@@ -207,5 +236,7 @@ class GitBranches internal constructor(private val project: Project, private val
 }
 
 private fun GitRepository.hasLocal(branch: String): Boolean = branches.findLocalBranch(branch) != null
+
+private fun GitRepository.hasBranch(branch: String): Boolean = branches.findBranchByName(branch) != null
 
 private const val FETCH_HEAD = "FETCH_HEAD"
