@@ -51,10 +51,11 @@ internal fun BranchSwitcherPopup(
     toggle: List<KeyStroke>,
     onClose: () -> Unit,
     onResult: (SwitchOutcome) -> Unit,
+    fetch: List<KeyStroke> = emptyList(),
 ) {
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val keys = remember(toggle, listState) { PopupKeys(toggle = toggle, pageSize = { listState.pageSize() }) }
+    val keys = remember(toggle, fetch, listState) { PopupKeys(toggle = toggle, fetch = fetch, pageSize = { listState.pageSize() }) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -65,7 +66,7 @@ internal fun BranchSwitcherPopup(
             .onPreviewKeyEvent { event -> handleKeyEvent(event, model, keys, onClose, onResult) },
     ) {
         model.branches.head?.let { head ->
-            HeadLine(head)
+            HeadLine(head, fetchStatus = fetchStatusOf(model.fetching, model.branches.fetchedAt, model.openedAt).takeIf { model.branches.canFetch })
             Spacer(Modifier.height(Dimens.SectionSpacing))
         }
 
@@ -90,8 +91,9 @@ internal fun BranchSwitcherPopup(
 }
 
 @Composable
-private fun HeadLine(head: Head) {
+private fun HeadLine(head: Head, fetchStatus: String?) {
     val secondary = JewelTheme.globalColors.text.disabled
+    val marks = remember(head) { syncMarksOf(head.hasIncoming, head.hasOutgoing, head.tracking) }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.TextInset),
@@ -100,13 +102,11 @@ private fun HeadLine(head: Head) {
     ) {
         Icon(key = AllIconsKeys.Vcs.Branch, contentDescription = null)
         Text(head.name, maxLines = 1, overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f, fill = false))
-        SyncMarks(head.hasIncoming, head.hasOutgoing, secondary)
+        SyncMarks(marks, secondary)
         stateLabelOf(head.state)?.let { Text(it, color = secondary, maxLines = 1) }
-
-        head.repository?.let { repository ->
-            Spacer(Modifier.weight(1f))
-            Text(repository, color = secondary, maxLines = 1)
-        }
+        Spacer(Modifier.weight(1f))
+        head.repository?.let { Text(it, color = secondary, maxLines = 1) }
+        fetchStatus?.let { Text(it, color = secondary, maxLines = 1) }
     }
 }
 
@@ -133,7 +133,7 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
         listState.reveal(first = rows.revealStart(selectedRow), last = selectedRow)
     }
 
-    val context = RowContext(model.highlights, selectedId, colors, model.openedAt) { model.activate(it, onResult) }
+    val context = RowContext(model.highlights, selectedId, colors, model.openedAt, model.fetching) { model.activate(it, onResult) }
 
     VerticallyScrollableContainer(scrollState = listState, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -147,7 +147,7 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
                 branchRows(rows.remote, context)
             }
 
-            branchRows(listOfNotNull(rows.new), context)
+            branchRows(listOfNotNull(rows.fetch, rows.new), context)
         }
     }
 }
@@ -157,6 +157,7 @@ private class RowContext(
     val selectedId: String?,
     val colors: RowColors,
     val now: Long,
+    val fetching: Boolean,
     val onActivate: (BranchItem) -> Unit,
 )
 
@@ -170,6 +171,7 @@ private fun LazyListScope.branchRows(items: List<BranchItem>, context: RowContex
             now = context.now,
             onClick = { context.onActivate(item) },
             modifier = Modifier.padding(top = if (index == 0) spacing else 0.dp),
+            fetching = context.fetching,
         )
     }
 }

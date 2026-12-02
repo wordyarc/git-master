@@ -4,6 +4,7 @@ package dev.ashenarx.git.master
 
 import androidx.compose.ui.awt.ComposePanel
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.keymap.KeymapManager
@@ -44,6 +45,7 @@ internal class BranchSwitcherPopupService(private val project: Project, private 
         val model = BranchSwitcherModel(popupScope, PlatformBranchActions(branches))
         model.load()
         val toggle = keymapShortcutsOf(BranchSwitchAction.ID)
+        val fetch = keymapShortcutsOf(IdeActions.ACTION_SYNCHRONIZE)
 
         var popup: JBPopup? = null
 
@@ -59,6 +61,7 @@ internal class BranchSwitcherPopupService(private val project: Project, private 
                     outcome = result
                     popup?.cancel()
                 },
+                fetch = fetch,
             )
         }.apply {
             preferredSize = preferredPopupSize()

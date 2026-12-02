@@ -33,7 +33,7 @@ class PopupKeysTest {
     ).also { it.load() }
 
     private var pageSize = 1
-    private val keys = PopupKeys(toggle = listOf(TOGGLE), pageSize = { pageSize })
+    private val keys = PopupKeys(toggle = listOf(TOGGLE), fetch = listOf(SYNCHRONIZE), pageSize = { pageSize })
 
     private var closed = 0
     private val outcomes = mutableListOf<SwitchOutcome>()
@@ -221,6 +221,17 @@ class PopupKeysTest {
         assertEquals(0, closed)
     }
 
+    @Test
+    fun `the IDE's synchronize shortcut fetches the remote branches`() {
+        val actions = FakeBranchActions(branches(alpha).copy(canFetch = true))
+        val fetching = BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined).also { it.load() }
+
+        assertTrue(handle(event(Key(SYNCHRONIZE.keyCode), ctrl = true, alt = true), fetching))
+
+        assertTrue(fetching.fetching || actions.fetches == 1, "the fetch must have started")
+        assertEquals(0, closed, "the popup stays open to show what the fetch brings in")
+    }
+
     private fun foldedModel(): BranchSwitcherModel =
         BranchSwitcherModel(scope, FakeBranchActions(foldedBranches()), uiContext = Dispatchers.Unconfined).also { it.load() }
 
@@ -247,5 +258,7 @@ class PopupKeysTest {
             AwtKeyEvent.VK_BACK_QUOTE,
             InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK,
         )
+
+        val SYNCHRONIZE: KeyStroke = KeyStroke.getKeyStroke(AwtKeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK)
     }
 }

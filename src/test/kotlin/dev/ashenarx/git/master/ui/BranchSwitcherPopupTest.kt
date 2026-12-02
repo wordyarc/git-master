@@ -12,6 +12,8 @@ import dev.ashenarx.git.master.model.BranchRows
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
 import dev.ashenarx.git.master.model.SwitchOutcome
+import dev.ashenarx.git.master.model.Tracking
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -484,10 +486,83 @@ class BranchSwitcherPopupTest {
         assertEquals(emptyList<SwitchOutcome>(), outcomes)
     }
 
+    @Test
+    fun `a row counts the commits it is behind and ahead of its upstream and says when that is gone`() {
+        val diverged = local("feature/popup", tracking = Tracking(ahead = 2, behind = 3))
+        val orphan = local("fix/login-redirect", tracking = Tracking(isGone = true))
+
+        runInEdtAndWait {
+            popup(branches(diverged, orphan)).use { scene ->
+                scene.frames()
+                val row = checkNotNull(scene.boundsOf("feature/popup"))
+
+                assertEquals(row.center.y, checkNotNull(scene.boundsOf("↓3")).center.y, 2f)
+                assertEquals(row.center.y, checkNotNull(scene.boundsOf("↑2")).center.y, 2f)
+                assertEquals(1, scene.imagesDescribed("3 incoming commits").size)
+                assertEquals(
+                    checkNotNull(scene.boundsOf("fix/login-redirect")).center.y,
+                    checkNotNull(scene.boundsOf("gone")).center.y,
+                    2f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the header says when the remote branches were last fetched`() {
+        runInEdtAndWait {
+            popup(threeBranches().copy(canFetch = true, fetchedAt = NOW - 3 * HOUR)).use { scene ->
+                scene.frames()
+
+                assertNotNull(scene.boundsOf("fetched 3h ago"))
+            }
+        }
+    }
+
+    @Test
+    fun `a repository without remotes says nothing about fetching`() {
+        runInEdtAndWait {
+            popup(threeBranches()).use { scene ->
+                scene.frames()
+
+                assertFalse(scene.texts().any { "fetch" in it }, "got ${scene.texts()}")
+            }
+        }
+    }
+
+    @Test
+    fun `a name that matches nothing offers a fetch above the new branch, and enter starts it`() {
+        val actions = FakeBranchActions(threeBranches().copy(canFetch = true))
+        actions.fetchGate = CompletableDeferred()
+
+        runInEdtAndWait {
+            popup(threeBranches().copy(canFetch = true), actions).use { scene ->
+                scene.frames()
+
+                scene.type("colleague")
+                scene.frames()
+
+                val fetch = checkNotNull(scene.boundsOf("Fetch and search again"))
+                val create = checkNotNull(scene.boundsOf("Create branch “colleague”"))
+                assertTrue(fetch.bottom <= create.top + 1, "fetching comes before creating")
+                assertTrue(scene.texts().any { it == "$ENTER fetch" }, "expected the fetch hint in ${scene.texts()}")
+
+                scene.press(Key.Enter)
+                scene.frames()
+
+                assertTrue(scene.texts().count { it == "fetching…" } == 2, "the row and the header both say so: ${scene.texts()}")
+                actions.fetchGate?.complete(Unit)
+            }
+        }
+
+        assertEquals(1, actions.fetches)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes, "a fetch keeps the popup open")
+    }
+
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
-    private fun popup(branches: BranchList): PopupScene {
-        val model = BranchSwitcherModel(scope, FakeBranchActions(branches), uiContext = Dispatchers.Unconfined, openedAt = NOW)
+    private fun popup(branches: BranchList, actions: FakeBranchActions = FakeBranchActions(branches)): PopupScene {
+        val model = BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined, openedAt = NOW)
         model.load()
 
         return PopupScene {

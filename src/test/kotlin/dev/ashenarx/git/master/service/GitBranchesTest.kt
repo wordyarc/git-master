@@ -8,6 +8,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.SwitchOutcome
+import dev.ashenarx.git.master.model.Tracking
 import git4idea.config.GitVcsSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -179,6 +180,51 @@ class GitBranchesTest {
         assertNull(branches.newBranchName(""))
         assertNull(branches.newBranchName("   "))
         assertNull(branches.newBranchName("~^:"), "nothing is left once the forbidden characters are dropped")
+    }
+
+    @Test
+    fun `a branch is collected with how far it is from its upstream, and as gone once the upstream is deleted`() =
+        timeoutRunBlocking(TIMEOUT) {
+            git(sandbox.root, "branch", "--track", "ahead", "origin/main")
+            git(sandbox.root, "update-ref", "refs/heads/ahead", "untouched")
+            git(sandbox.root, "branch", "--track", "orphan", "origin/fix")
+            git(sandbox.root, "update-ref", "-d", "refs/remotes/origin/fix")
+            sandbox.repository.update()
+
+            val local = sandbox.branches.collect().local.associateBy { it.name }
+
+            assertEquals(Tracking(ahead = 1), local.getValue("ahead").tracking)
+            assertEquals(Tracking(isGone = true), local.getValue("orphan").tracking)
+            assertEquals(Tracking.NONE, local.getValue("alpha").tracking, "a branch without upstream has nothing to compare with")
+        }
+
+    @Test
+    fun `the current branch is collected with how far it is from its upstream`() = timeoutRunBlocking(TIMEOUT) {
+        git(sandbox.root, "branch", "--set-upstream-to", "origin/fix", "main")
+        git(sandbox.root, "update-ref", "refs/remotes/origin/fix", "untouched")
+        sandbox.repository.update()
+
+        assertEquals(Tracking(behind = 1), sandbox.branches.collect().head?.tracking)
+    }
+
+    @Test
+    fun `a fetch brings in a branch pushed by someone else and tells when it happened`() = timeoutRunBlocking(TIMEOUT) {
+        git(sandbox.root.parent, "init", "--bare", "--initial-branch", "main", "origin.git")
+        git(sandbox.root, "push", "origin", "main:refs/heads/colleague")
+        git(sandbox.root, "update-ref", "-d", "refs/remotes/origin/colleague")
+        sandbox.repository.update()
+        val before = sandbox.branches.collect()
+        check(before.remote.none { it.name == "origin/colleague" }) { "the fixture must not know the branch yet" }
+        assertTrue(before.canFetch)
+        assertNull(before.fetchedAt, "nothing has been fetched in the fixture")
+
+        sandbox.branches.fetch()
+        sandbox.repository.update()
+        val after = sandbox.branches.collect()
+
+        assertTrue(after.remote.any { it.name == "origin/colleague" }, "got ${after.remote}")
+        assertNotNull(after.fetchedAt)
+        assertTrue(after.remote.none { it.name == "origin/fix" }, "the fetch prunes what the remote no longer has")
     }
 
     private suspend fun worktreeOf(branch: String): String? =

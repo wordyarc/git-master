@@ -47,10 +47,6 @@ import org.jetbrains.jewel.ui.icon.IconKey
 import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import org.jetbrains.jewel.ui.theme.simpleListItemStyle
 
-private const val INCOMING_MARK = "↓"
-
-private const val OUTGOING_MARK = "↑"
-
 private const val MILLIS_IN_SECOND = 1000
 
 @Immutable
@@ -81,6 +77,7 @@ internal fun BranchRow(
     now: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fetching: Boolean = false,
 ) {
     val style = JewelTheme.simpleListItemStyle
     val isInteractive = item !is BranchItem.Current
@@ -132,6 +129,13 @@ internal fun BranchRow(
                 Spacer(Modifier.width(Dimens.MetadataGap))
                 Text(GitMasterBundle.message("popup.current"), color = secondary, maxLines = 1)
             }
+
+            is BranchItem.Fetch -> Text(
+                text = GitMasterBundle.message(if (fetching) "popup.fetching" else "popup.fetch"),
+                color = if (fetching) secondary else primary,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -203,14 +207,15 @@ private fun NewBranchLabel(item: BranchItem.New, primary: Color, secondary: Colo
 
 @Composable
 private fun LocalMetadata(item: BranchItem.Local, color: Color) {
-    if (!item.hasIncoming && !item.hasOutgoing && item.worktree == null) return
+    val marks = remember(item) { syncMarksOf(item.hasIncoming, item.hasOutgoing, item.tracking) }
+    if (marks.isEmpty() && item.worktree == null) return
 
     Spacer(Modifier.width(Dimens.MetadataGap))
     Row(
         horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SyncMarks(item.hasIncoming, item.hasOutgoing, color)
+        SyncMarks(marks, color)
 
         item.worktree?.let { path ->
             Icon(key = BranchIcons.Worktree, contentDescription = GitMasterBundle.message("popup.worktree"))
@@ -226,14 +231,10 @@ private fun LocalMetadata(item: BranchItem.Local, color: Color) {
 }
 
 @Composable
-internal fun SyncMarks(hasIncoming: Boolean, hasOutgoing: Boolean, color: Color) {
-    if (hasIncoming) SyncMark(INCOMING_MARK, GitMasterBundle.message("popup.incoming"), color)
-    if (hasOutgoing) SyncMark(OUTGOING_MARK, GitMasterBundle.message("popup.outgoing"), color)
-}
-
-@Composable
-private fun SyncMark(mark: String, description: String, color: Color) {
-    Text(mark, color = color, maxLines = 1, modifier = Modifier.semantics { contentDescription = description })
+internal fun SyncMarks(marks: List<Mark>, color: Color) {
+    for (mark in marks) {
+        Text(mark.text, color = color, maxLines = 1, modifier = Modifier.semantics { contentDescription = mark.description })
+    }
 }
 
 private fun iconOf(item: BranchItem): IconKey = when (item) {
@@ -241,6 +242,7 @@ private fun iconOf(item: BranchItem): IconKey = when (item) {
     is BranchItem.Remote, is BranchItem.Current -> AllIconsKeys.Vcs.BranchNode
     is BranchItem.New -> AllIconsKeys.General.Add
     is BranchItem.Folder -> AllIconsKeys.Nodes.Folder
+    is BranchItem.Fetch -> AllIconsKeys.Vcs.Fetch
 }
 
 private fun iconDescriptionOf(item: BranchItem): String? =

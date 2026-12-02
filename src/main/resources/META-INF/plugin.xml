@@ -18,12 +18,17 @@
             <li><kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder — list the branches in it</li>
             <li><kbd>Left</kbd> in a folder — return to all branches</li>
             <li><kbd>Esc</kbd> — clear the search, then close the popup</li>
+            <li>The <b>Synchronize</b> shortcut — fetch the remote branches</li>
         </ul>
         Beyond the most recent branches, local branches that share a folder such as <code>feature/</code> or
         <code>release/</code> collapse into one folder row. <kbd>Enter</kbd> or <kbd>Right</kbd> on a folder lists its
         branches, <kbd>Esc</kbd> or <kbd>Left</kbd> returns to it, and typing <code>feature/</code> narrows the list
         to that folder. Folders follow the IDE's <b>Group By Directory</b> option. Each row shows how long ago the
         branch was last committed to.<br/>
+        <br/>
+        Rows count the commits a branch is behind and ahead of its upstream and mark a branch whose upstream was deleted
+        as <i>gone</i>. The header says when the remote branches were last fetched. A name that matches no branch offers
+        to fetch first, so a branch pushed after the last fetch is found rather than created again.<br/>
         <br/>
         <kbd>Enter</kbd> on a remote branch checks it out as a new local branch. A name that matches no branch
         can be created from the current branch and checked out right away. A branch that is checked out in

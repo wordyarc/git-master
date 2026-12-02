@@ -4,6 +4,8 @@ import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.Age
 import dev.ashenarx.git.master.model.AgeUnit
 import dev.ashenarx.git.master.model.BranchItem
+import dev.ashenarx.git.master.model.Tracking
+import dev.ashenarx.git.master.model.ageOf
 import java.awt.event.KeyEvent
 import javax.swing.KeyStroke
 
@@ -15,6 +17,7 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     is BranchItem.Remote -> Hint(ENTER, "popup.hint.track")
     is BranchItem.New -> Hint(ENTER, "popup.hint.create")
     is BranchItem.Folder -> Hint(ENTER, "popup.hint.folder")
+    is BranchItem.Fetch -> Hint(ENTER, "popup.hint.fetch")
 }
 
 internal val BACK_HINT = Hint(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "popup.hint.back")
@@ -25,8 +28,30 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.track",
     "popup.hint.create",
     "popup.hint.folder",
+    "popup.hint.fetch",
     "popup.hint.back",
 )
+
+internal data class Mark(val text: String, val description: String)
+
+internal fun syncMarksOf(hasIncoming: Boolean, hasOutgoing: Boolean, tracking: Tracking): List<Mark> = listOfNotNull(
+    countedMark(INCOMING_MARK, tracking.behind, hasIncoming, "popup.incoming"),
+    countedMark(OUTGOING_MARK, tracking.ahead, hasOutgoing, "popup.outgoing"),
+    Mark(GitMasterBundle.message("popup.gone"), GitMasterBundle.message("popup.gone.description")).takeIf { tracking.isGone },
+)
+
+private fun countedMark(mark: String, count: Int, flagged: Boolean, key: String): Mark? = when {
+    count > 0 -> Mark("$mark$count", GitMasterBundle.message("$key.count", count))
+    flagged -> Mark(mark, GitMasterBundle.message(key))
+    else -> null
+}
+
+internal fun fetchStatusOf(fetching: Boolean, fetchedAt: Long?, now: Long): String = when {
+    fetching -> GitMasterBundle.message("popup.fetching")
+    fetchedAt == null -> GitMasterBundle.message("popup.fetched.never")
+    else -> ageOf(fetchedAt, now)?.let { GitMasterBundle.message("popup.fetched", ageText(it)) }
+        ?: GitMasterBundle.message("popup.fetched.now")
+}
 
 internal fun ageText(age: Age?): String = when (age?.unit) {
     null -> GitMasterBundle.message("popup.age.now")
@@ -39,3 +64,7 @@ internal fun ageText(age: Age?): String = when (age?.unit) {
 }
 
 private val ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)
+
+private const val INCOMING_MARK = "↓"
+
+private const val OUTGOING_MARK = "↑"

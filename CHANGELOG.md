@@ -16,3 +16,6 @@ The topmost section is published as the plugin's change notes.
 - Beyond the seven most recent branches, three or more local branches that share a folder such as <code>feature/</code> collapse into one folder row; <kbd>Enter</kbd> or <kbd>Right</kbd> lists the folder, <kbd>Esc</kbd> or <kbd>Left</kbd> returns to it, and the IDE's <b>Group By Directory</b> option switches the folders off.
 - Typing a folder name such as <code>feature/</code> narrows the list to exactly that folder.
 - Searching for the current branch shows it as a row marked <i>current</i> instead of reporting no matches.
+- Rows and the header count the commits a branch is behind and ahead of its upstream, and mark a branch whose upstream was deleted as <i>gone</i>.
+- The header says when the remote branches were last fetched, and the IDE's <b>Synchronize</b> shortcut fetches them without leaving the popup.
+- A name that matches no branch offers <b>Fetch and search again</b> before creating a branch, unless the remote branches were fetched in the last ten minutes.

@@ -16,6 +16,7 @@ import javax.swing.KeyStroke
 
 internal class PopupKeys(
     val toggle: List<KeyStroke> = emptyList(),
+    val fetch: List<KeyStroke> = emptyList(),
     val pageSize: () -> Int = { 1 },
 )
 
@@ -30,6 +31,11 @@ internal fun handleKeyEvent(
 
     if (keys.toggle.any(event::matches)) {
         onClose()
+        return true
+    }
+
+    if (keys.fetch.any(event::matches)) {
+        model.fetch()
         return true
     }
 

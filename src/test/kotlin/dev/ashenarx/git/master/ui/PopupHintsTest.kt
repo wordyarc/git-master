@@ -14,6 +14,7 @@ class PopupHintsTest {
         assertEquals("popup.hint.track", hintFor(remote("origin/feature"))?.labelKey)
         assertEquals("popup.hint.create", hintFor(BranchItem.New("feature", base = "main"))?.labelKey)
         assertEquals("popup.hint.folder", hintFor(BranchItem.Folder("feature/", size = 3))?.labelKey)
+        assertEquals("popup.hint.fetch", hintFor(BranchItem.Fetch)?.labelKey)
     }
 
     @Test
@@ -34,6 +35,7 @@ class PopupHintsTest {
             remote("origin/feature"),
             BranchItem.New("feature", base = "main"),
             BranchItem.Folder("feature/", size = 3),
+            BranchItem.Fetch,
         ).mapNotNull { hintFor(it)?.labelKey } + BACK_HINT.labelKey
 
         assertEquals(HINT_LABEL_KEYS, shown)

@@ -49,13 +49,16 @@ internal class BranchSwitcherModel(
     var branches: BranchList by mutableStateOf(BranchList.EMPTY)
         private set
 
+    var fetching: Boolean by mutableStateOf(false)
+        private set
+
     private var choice: Choice? by mutableStateOf(null)
 
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val ranking: Ranking by derivedStateOf {
         val text = query
-        branches.matching(text, actions.newBranchName(text))
+        branches.matching(text, actions.newBranchName(text), offerFetch = branches.needsFetch(openedAt))
     }
 
     val rows: BranchRows by derivedStateOf { ranking.rows }
@@ -78,6 +81,24 @@ internal class BranchSwitcherModel(
 
     fun refresh() {
         refreshes.tryEmit(Unit)
+    }
+
+    fun fetch() {
+        if (fetching || !branches.canFetch) return
+
+        fetching = true
+        coroutineScope.launch {
+            try {
+                actions.fetch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                thisLogger().warn("Cannot fetch", e)
+            }
+
+            withContext(uiContext) { fetching = false }
+            refresh()
+        }
     }
 
     fun select(id: String?) {
@@ -104,6 +125,7 @@ internal class BranchSwitcherModel(
         when (item) {
             is BranchItem.Folder -> queryState.setTextAndPlaceCursorAtEnd(item.name)
             is BranchItem.Switchable -> onResult(SwitchOutcome.of(item))
+            is BranchItem.Fetch -> fetch()
             is BranchItem.Current -> Unit
         }
     }

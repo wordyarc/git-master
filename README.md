@@ -26,8 +26,10 @@ keyboard-layout correction.
 | <kbd>Enter</kbd>, <kbd>Right</kbd> or a click on a folder            | List the branches in the folder           |
 | <kbd>Left</kbd> in a folder                                          | Return to all branches                    |
 | <kbd>Esc</kbd>                                                       | Clear the search, then close the popup    |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd>                          | Fetch the remote branches                 |
 
-On macOS, the default shortcut is <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd>.
+On macOS, the default shortcut is <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>`</kbd>. Fetching uses the shortcut of the IDE's
+**Synchronize** action, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> or <kbd>Cmd</kbd>+<kbd>Opt</kbd>+<kbd>Y</kbd> by default.
 
 What <kbd>Enter</kbd> does depends on the selected row:
 
@@ -39,6 +41,18 @@ What <kbd>Enter</kbd> does depends on the selected row:
 
 Each row shows how long ago the branch was last committed to, for example `2d` or `3w`. The branch you are on is not
 in the list, because there is nothing to switch to; searching for it shows it as a row marked *current*.
+
+## Remote branches
+
+Rows and the header count the commits a branch is behind (`↓3`) and ahead (`↑2`) of its upstream, as of the last
+fetch. A branch whose upstream was deleted from the remote is marked *gone*. The header says when the remote branches
+were last fetched, and the IDE's **Synchronize** shortcut fetches them without leaving the popup; the list updates when
+the fetch is done.
+
+A name that matches no branch may still be a branch someone pushed after your last fetch. Unless the remote branches
+were fetched in the last ten minutes, such a search offers **Fetch and search again** above the branch to create, and
+<kbd>Enter</kbd> fetches first. If the fetch brings the branch in, it is selected; otherwise the next <kbd>Enter</kbd>
+creates the new branch.
 
 ## Folders
 

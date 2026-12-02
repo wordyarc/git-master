@@ -8,6 +8,8 @@ internal interface BranchActions {
 
     suspend fun collect(): BranchList
 
+    suspend fun fetch()
+
     fun newBranchName(query: String): String?
 }
 
@@ -16,6 +18,8 @@ internal class PlatformBranchActions(private val branches: GitBranches) : Branch
     override fun snapshot(): BranchList = branches.snapshot()
 
     override suspend fun collect(): BranchList = branches.collect()
+
+    override suspend fun fetch() = branches.fetch()
 
     override fun newBranchName(query: String): String? = branches.newBranchName(query)
 }

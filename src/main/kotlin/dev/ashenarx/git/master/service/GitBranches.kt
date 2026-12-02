@@ -7,28 +7,38 @@ import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.components.service
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
 import dev.ashenarx.git.master.model.SwitchOutcome
+import dev.ashenarx.git.master.model.Tracking
 import dev.ashenarx.git.master.model.branchListOf
 import git4idea.branch.GitBranchIncomingOutgoingManager
 import git4idea.branch.GitBranchType
 import git4idea.branch.GitBranchUtil
 import git4idea.branch.GitBrancher
 import git4idea.config.GitVcsSettings
+import git4idea.fetch.GitFetchResult
+import git4idea.fetch.GitFetchSupport
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
 import git4idea.repo.GitRepositoryManager
 import git4idea.ui.branch.GitBranchManager
 import git4idea.validators.GitRefNameValidator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.exists
+import kotlin.io.path.getLastModifiedTime
 
 class GitBranches internal constructor(private val project: Project, private val repository: GitRepository) {
 
@@ -43,8 +53,8 @@ class GitBranches internal constructor(private val project: Project, private val
         val history = withContext(Dispatchers.IO) {
             coroutineScope {
                 val recent = async { readCheckoutReflog(project, root) }
-                val committed = async { readCommitTimes(project, root) }
-                BranchHistory(recent.await(), committed.await())
+                val refs = async { readRefStates(project, root) }
+                BranchHistory(recent.await(), refs.await(), lastFetch())
             }
         }
         project.service<BranchHistoryCache>()[root] = history
@@ -56,6 +66,28 @@ class GitBranches internal constructor(private val project: Project, private val
         val validator = GitRefNameValidator.getInstance()
 
         return validator.cleanUpBranchName(query.trim()).takeIf(validator::checkInput)
+    }
+
+    suspend fun fetch() {
+        val done = CompletableDeferred<Unit>()
+
+        object : Task.Backgroundable(project, GitMasterBundle.message("fetch.progress"), true) {
+            private var result: GitFetchResult? = null
+
+            override fun run(indicator: ProgressIndicator) {
+                result = GitFetchSupport.fetchSupport(project).fetchAllRemotes(listOf(repository))
+            }
+
+            override fun onSuccess() {
+                result?.showNotificationIfFailed()
+            }
+
+            override fun onFinished() {
+                done.complete(Unit)
+            }
+        }.queue()
+
+        done.await()
     }
 
     fun onChange(parent: Disposable, listener: () -> Unit) {
@@ -107,7 +139,7 @@ class GitBranches internal constructor(private val project: Project, private val
             .toMap()
 
         return branchListOf(
-            head = head(),
+            head = head(history),
             current = repository.currentBranch?.name,
             local = branches.localBranches.map { branch ->
                 BranchItem.Local(
@@ -116,18 +148,27 @@ class GitBranches internal constructor(private val project: Project, private val
                     hasIncoming = hasIncoming(branch.name),
                     hasOutgoing = hasOutgoing(branch.name),
                     worktree = worktrees[branch.name],
-                    lastCommit = history.committed[branch.fullName],
+                    lastCommit = history.refs[branch.fullName]?.lastCommit,
+                    tracking = history.refs[branch.fullName]?.tracking ?: Tracking.NONE,
                 )
             },
             remote = branches.remoteBranches.map { branch ->
-                BranchItem.Remote(branch.nameForLocalOperations, branch.remote.name, history.committed[branch.fullName])
+                BranchItem.Remote(branch.nameForLocalOperations, branch.remote.name, history.refs[branch.fullName]?.lastCommit)
             },
             recent = history.recent,
             grouped = GitVcsSettings.getInstance(project).branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
+            canFetch = repository.remotes.isNotEmpty(),
+            fetchedAt = history.fetchedAt,
         )
     }
 
-    private fun head(): Head? {
+    private fun lastFetch(): Long? =
+        with(repository.repositoryFiles) { listOf(rootDir, worktreeGitDir) }
+            .map { it.toNioPath().resolve(FETCH_HEAD) }
+            .filter { it.exists() }
+            .maxOfOrNull { it.getLastModifiedTime().to(TimeUnit.SECONDS) }
+
+    private fun head(history: BranchHistory): Head? {
         val branch = repository.currentBranch?.name
         val name = branch ?: repository.currentRevision?.let(DvcsUtil::getShortHash) ?: return null
 
@@ -138,6 +179,7 @@ class GitBranches internal constructor(private val project: Project, private val
             hasOutgoing = branch != null && hasOutgoing(branch),
             repository = DvcsUtil.getShortRepositoryName(repository)
                 .takeIf { GitRepositoryManager.getInstance(project).repositories.size > 1 },
+            tracking = repository.currentBranch?.let { history.refs[it.fullName]?.tracking } ?: Tracking.NONE,
         )
     }
 
@@ -165,3 +207,5 @@ class GitBranches internal constructor(private val project: Project, private val
 }
 
 private fun GitRepository.hasLocal(branch: String): Boolean = branches.findLocalBranch(branch) != null
+
+private const val FETCH_HEAD = "FETCH_HEAD"

@@ -3,6 +3,7 @@ package dev.ashenarx.git.master.ui
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
 import dev.ashenarx.git.master.model.Head
+import dev.ashenarx.git.master.model.Tracking
 
 internal fun local(
     name: String,
@@ -11,7 +12,8 @@ internal fun local(
     hasOutgoing: Boolean = false,
     worktree: String? = null,
     lastCommit: Long? = null,
-) = BranchItem.Local(name, isFavorite, hasIncoming, hasOutgoing, worktree, lastCommit)
+    tracking: Tracking = Tracking.NONE,
+) = BranchItem.Local(name, isFavorite, hasIncoming, hasOutgoing, worktree, lastCommit, tracking)
 
 internal fun remote(name: String, lastCommit: Long? = null) =
     BranchItem.Remote(name, remote = name.substringBefore('/'), lastCommit = lastCommit)

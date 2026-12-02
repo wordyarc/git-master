@@ -1,5 +1,11 @@
 package dev.ashenarx.git.master.model
 
+data class Tracking(val ahead: Int = 0, val behind: Int = 0, val isGone: Boolean = false) {
+    companion object {
+        val NONE = Tracking()
+    }
+}
+
 sealed interface BranchItem {
     val id: String
     val name: String
@@ -13,6 +19,7 @@ sealed interface BranchItem {
         val hasOutgoing: Boolean = false,
         val worktree: String? = null,
         val lastCommit: Long? = null,
+        val tracking: Tracking = Tracking.NONE,
     ) : Switchable {
         override val id: String get() = "local:$name"
     }
@@ -33,5 +40,10 @@ sealed interface BranchItem {
 
     data class Current(override val name: String) : BranchItem {
         override val id: String get() = "current:$name"
+    }
+
+    data object Fetch : BranchItem {
+        override val id: String get() = "fetch"
+        override val name: String get() = ""
     }
 }

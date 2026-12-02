@@ -13,6 +13,11 @@ internal class FakeBranchActions(
     var collects = 0
         private set
 
+    var fetchGate: CompletableDeferred<Unit>? = null
+    var fetched: BranchList? = null
+    var fetches = 0
+        private set
+
     override fun snapshot(): BranchList = snapshot
 
     override suspend fun collect(): BranchList {
@@ -20,6 +25,12 @@ internal class FakeBranchActions(
         collectGate?.await()
         failure?.let { throw it }
         return branches
+    }
+
+    override suspend fun fetch() {
+        fetches++
+        fetchGate?.await()
+        fetched?.let(::publish)
     }
 
     fun publish(branches: BranchList) {

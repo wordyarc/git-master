@@ -268,12 +268,108 @@ class BranchSwitcherModelTest {
         assertEquals("", model.query)
     }
 
+    @Test
+    fun `a name that matches nothing offers a fetch first while the remote branches may be stale`() = timeoutRunBlocking {
+        val model = modelOver(list.copy(canFetch = true, fetchedAt = OPENED_AT - 3 * HOUR))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("colleague")
+
+        assertEquals(listOf(BranchItem.Fetch, BranchItem.New("colleague", base = "main")), model.rows.all)
+        assertEquals(
+            BranchItem.Fetch.id,
+            model.selectedId,
+            "Enter must not create a local branch that only hides a remote one nobody has fetched yet",
+        )
+    }
+
+    @Test
+    fun `a fetch that brings the branch in selects it`() = timeoutRunBlocking {
+        val colleague = remote("origin/colleague")
+        val actions = FakeBranchActions(list.copy(canFetch = true))
+        actions.fetched = list.copy(canFetch = true, fetchedAt = OPENED_AT, remote = listOf(distant, colleague))
+        val model = modelOver(actions)
+        await { actions.collects == 1 }
+        model.queryState.setTextAndPlaceCursorAtEnd("colleague")
+
+        model.activate(BranchItem.Fetch) {}
+
+        await { model.selectedId == colleague.id }
+        assertEquals(1, actions.fetches)
+        assertFalse(model.fetching)
+    }
+
+    @Test
+    fun `a fetch that finds nothing leaves the new branch selected`() = timeoutRunBlocking {
+        val actions = FakeBranchActions(list.copy(canFetch = true))
+        actions.fetched = list.copy(canFetch = true, fetchedAt = OPENED_AT)
+        val model = modelOver(actions)
+        await { actions.collects == 1 }
+        model.queryState.setTextAndPlaceCursorAtEnd("colleague")
+
+        model.activate(BranchItem.Fetch) {}
+
+        await { model.selectedId == "new:colleague" }
+        assertNull(model.rows.fetch, "the remote branches were just fetched, so the second Enter creates the branch")
+    }
+
+    @Test
+    fun `a fetch already running is not started again`() = timeoutRunBlocking {
+        val actions = FakeBranchActions(list.copy(canFetch = true))
+        actions.fetchGate = CompletableDeferred()
+        val model = modelOver(actions)
+
+        model.fetch()
+        await { actions.fetches == 1 }
+        model.fetch()
+
+        assertTrue(model.fetching)
+        actions.fetchGate?.complete(Unit)
+        await { !model.fetching }
+        assertEquals(1, actions.fetches, "a second Enter while fetching must not queue another fetch")
+    }
+
+    @Test
+    fun `recently fetched remote branches leave nothing to fetch`() = timeoutRunBlocking {
+        val model = modelOver(list.copy(canFetch = true, fetchedAt = OPENED_AT - 60))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("colleague")
+
+        assertEquals("new:colleague", model.selectedId)
+        assertNull(model.rows.fetch)
+    }
+
+    @Test
+    fun `a repository without remotes has nothing to fetch`() = timeoutRunBlocking {
+        val actions = FakeBranchActions(list)
+        val model = modelOver(actions)
+
+        model.queryState.setTextAndPlaceCursorAtEnd("colleague")
+        model.fetch()
+
+        assertNull(model.rows.fetch)
+        assertEquals(0, actions.fetches)
+    }
+
+    @Test
+    fun `a search that finds the current branch does not offer a fetch`() = timeoutRunBlocking {
+        val model = modelOver(list.copy(canFetch = true))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("main")
+
+        assertNull(model.rows.fetch, "the branch is found, it is just the one checked out")
+    }
+
     private fun modelOver(branches: BranchList): BranchSwitcherModel = modelOver(FakeBranchActions(branches))
 
     private fun modelOver(actions: FakeBranchActions): BranchSwitcherModel =
-        BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined).also { it.load() }
+        BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined, openedAt = OPENED_AT).also { it.load() }
 
     private suspend fun await(condition: () -> Boolean) {
         while (!condition()) delay(10)
+    }
+
+    private companion object {
+        const val OPENED_AT = 1_800_000_000L
+        const val HOUR = 3600L
     }
 }

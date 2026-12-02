@@ -92,6 +92,9 @@ class PluginRuntimeTest {
             "popup.head.cherry.picking",
             "popup.head.reverting",
             "popup.current",
+            "popup.fetch",
+            "popup.fetching",
+            "fetch.progress",
         ) + HINT_LABEL_KEYS
 
         for (key in keys) {
