@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -30,10 +31,9 @@ import dev.ashenarx.git.master.model.resolveSelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -62,7 +62,7 @@ internal class BranchSwitcherModel(
 
     private var choice: Choice? by mutableStateOf(null)
 
-    private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val refreshes = Channel<Unit>(Channel.CONFLATED)
 
     private val ranking: Ranking by derivedStateOf {
         val text = query
@@ -87,13 +87,14 @@ internal class BranchSwitcherModel(
     fun load() {
         branches = actions.snapshot()
 
+        refresh()
         coroutineScope.launch {
-            refreshes.onStart { emit(Unit) }.collectLatest { reload() }
+            refreshes.receiveAsFlow().collectLatest { reload() }
         }
     }
 
     fun refresh() {
-        refreshes.tryEmit(Unit)
+        refreshes.trySend(Unit)
     }
 
     fun fetch() {
@@ -109,7 +110,7 @@ internal class BranchSwitcherModel(
                 thisLogger().warn("Cannot fetch", e)
             }
 
-            withContext(uiContext) { fetching = false }
+            withContext(uiContext) { Snapshot.withMutableSnapshot { fetching = false } }
             refresh()
         }
     }
@@ -274,7 +275,7 @@ internal class BranchSwitcherModel(
             return
         }
 
-        withContext(uiContext) { branches = loaded }
+        withContext(uiContext) { Snapshot.withMutableSnapshot { branches = loaded } }
     }
 }
 

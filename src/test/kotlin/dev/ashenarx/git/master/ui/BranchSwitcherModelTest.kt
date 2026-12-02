@@ -293,9 +293,9 @@ class BranchSwitcherModelTest {
 
         model.activate(BranchItem.Fetch) {}
 
-        await { model.selectedId == colleague.id }
+        await { colleague in model.branches.remote && !model.fetching }
+        assertEquals(colleague.id, model.selectedId)
         assertEquals(1, actions.fetches)
-        assertFalse(model.fetching)
     }
 
     @Test
@@ -308,7 +308,8 @@ class BranchSwitcherModelTest {
 
         model.activate(BranchItem.Fetch) {}
 
-        await { model.selectedId == "new:colleague" }
+        await { model.branches.fetchedAt == OPENED_AT && !model.fetching }
+        assertEquals("new:colleague", model.selectedId)
         assertNull(model.rows.fetch, "the remote branches were just fetched, so the second Enter creates the branch")
     }
 
@@ -364,8 +365,8 @@ class BranchSwitcherModelTest {
     private fun modelOver(actions: FakeBranchActions): BranchSwitcherModel =
         BranchSwitcherModel(scope, actions, uiContext = Dispatchers.Unconfined, openedAt = OPENED_AT).also { it.load() }
 
-    private suspend fun await(condition: () -> Boolean) {
-        while (!condition()) delay(10)
+    private suspend fun await(plainState: () -> Boolean) {
+        while (!plainState()) delay(10)
     }
 
     private companion object {
