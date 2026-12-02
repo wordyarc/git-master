@@ -26,11 +26,11 @@ In the IDE, open **Settings | Plugins | Marketplace**, search for **Git Master**
 
 ## Screenshots
 
-![Recently checked out branches in the popup, with the previous branch selected](docs/images/popup.svg)
+![The Git Master popup over the editor, with the search matching a release and a feature branch](docs/images/popup.png)
 
-![Local and remote branches found by the typed search](docs/images/search.svg)
+![Remote branches found by the typed search, with the matched characters highlighted](docs/images/search.png)
 
-![The actions for the selected branch, opened with Alt+Enter](docs/images/actions.svg)
+![The actions for the selected branch, opened with Alt+Enter](docs/images/actions.png)
 
 ## Shortcuts
 

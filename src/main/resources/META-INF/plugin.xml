@@ -39,7 +39,17 @@
         rollback work as they do in the built-in Branches popup. A branch checked out in another worktree opens that
         worktree instead.<br/>
         <br/>
-        The shortcut can be changed under <b>Settings | Keymap</b> by searching for <b>Switch Branch</b>.
+        The shortcut can be changed under <b>Settings | Keymap</b> by searching for <b>Switch Branch</b>.<br/>
+        <br/>
+        <img src="https://raw.githubusercontent.com/WordyArc/git-master/master/docs/images/popup.png"
+             alt="The Git Master popup over the editor, with the search matching a release and a feature branch"
+             width="640"/><br/>
+        <br/>
+        <img src="https://raw.githubusercontent.com/WordyArc/git-master/master/docs/images/search.png"
+             alt="Remote branches found by the typed search, with the matched characters highlighted" width="640"/><br/>
+        <br/>
+        <img src="https://raw.githubusercontent.com/WordyArc/git-master/master/docs/images/actions.png"
+             alt="The actions for the selected branch, opened with Alt+Enter" width="640"/>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
