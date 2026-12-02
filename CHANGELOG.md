@@ -2,6 +2,8 @@
 
 The topmost section is published as the plugin's change notes.
 
+## 1.*.*
+
 ## 1.0.0
 
 - Initial release.
