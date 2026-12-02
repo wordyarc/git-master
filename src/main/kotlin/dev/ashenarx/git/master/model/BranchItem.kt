@@ -24,10 +24,13 @@ sealed interface BranchItem {
         val worktree: String? = null,
         val lastCommit: Long? = null,
         val tracking: Tracking = Tracking.NONE,
+        val isMerged: Boolean = false,
     ) : Branch {
         override val id: String get() = "local:$name"
 
         override val localName: String get() = name
+
+        val isStale: Boolean get() = isMerged || tracking.isGone
     }
 
     data class Remote(override val name: String, val remote: String, val lastCommit: Long? = null) : Branch {
@@ -51,6 +54,11 @@ sealed interface BranchItem {
 
     data class Folder(override val name: String, val size: Int) : BranchItem {
         override val id: String get() = "folder:$name"
+    }
+
+    data class Cleanup(val size: Int) : BranchItem {
+        override val id: String get() = "cleanup"
+        override val name: String get() = ""
     }
 
     data class Current(override val name: String) : BranchItem {

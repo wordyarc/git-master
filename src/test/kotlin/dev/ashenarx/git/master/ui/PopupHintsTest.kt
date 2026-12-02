@@ -47,6 +47,7 @@ class PopupHintsTest {
             BranchItem.Fetch,
             BranchItem.Action(BranchAction.DELETE),
             BranchItem.Rename("feature", from = "fix"),
+            BranchItem.Cleanup(size = 2),
         ).mapNotNull { hintFor(it)?.labelKey } + secondaryHintsFor(local("feature")).map { it.labelKey } +
             BACK_HINT.labelKey + RETURN_HINT.labelKey
 

@@ -24,6 +24,8 @@ sealed interface SwitchOutcome {
 
     data class OpenIssue(val url: String) : SwitchOutcome
 
+    data class CleanUp(val candidates: List<CleanupCandidate>) : SwitchOutcome
+
     companion object {
         fun of(item: BranchItem.Switchable): SwitchOutcome = when (item) {
             is BranchItem.Local -> item.worktree?.let { OpenWorktree(item, it) } ?: Checkout(item)

@@ -33,6 +33,10 @@
         as <i>gone</i>. The header says when the remote branches were last fetched. A name that matches no branch offers
         to fetch first, so a branch pushed after the last fetch is found rather than created again.<br/>
         <br/>
+        Branches already merged into <code>develop</code>, <code>master</code> or <code>main</code>, or whose upstream
+        was deleted, are marked as stale, and <b>Git | Clean Up Branches…</b> deletes them in one go after showing them
+        with checkboxes.<br/>
+        <br/>
         <kbd>Enter</kbd> on a remote branch checks it out as a new local branch. A name that matches no branch
         can be created from the current branch and checked out right away. A branch that is checked out in
         another worktree opens that worktree instead.<br/>
@@ -66,5 +70,14 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="control shift BACK_QUOTE" replace-all="true"/>
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control shift BACK_QUOTE" replace-all="true"/>
         </action>
+        <action id="GitMaster.CleanUpBranches"
+                class="dev.ashenarx.git.master.CleanUpBranchesAction"
+                icon="AllIcons.Actions.GC">
+            <add-to-group group-id="Git.MainMenu" anchor="after" relative-to-action="GitMaster.SwitchBranch"/>
+        </action>
     </actions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Git Master" displayType="BALLOON" bundle="messages.GitMasterBundle" key="notification.group.name"/>
+    </extensions>
 </idea-plugin>

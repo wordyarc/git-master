@@ -22,6 +22,7 @@ import dev.ashenarx.git.master.model.Choice
 import dev.ashenarx.git.master.model.Ranking
 import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.actionsFor
+import dev.ashenarx.git.master.model.cleanupCandidates
 import dev.ashenarx.git.master.model.isTaken
 import dev.ashenarx.git.master.model.matching
 import dev.ashenarx.git.master.model.moveSelection
@@ -141,6 +142,7 @@ internal class BranchSwitcherModel(
             is BranchItem.Switchable -> onResult(SwitchOutcome.of(item))
             is BranchItem.Fetch -> fetch()
             is BranchItem.Action -> run(item.action, onResult)
+            is BranchItem.Cleanup -> onResult(SwitchOutcome.CleanUp(branches.cleanupCandidates()))
             is BranchItem.Current -> Unit
         }
     }

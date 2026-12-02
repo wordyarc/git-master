@@ -63,6 +63,15 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `the clean up dialog works on model types only`() {
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            violations(CLEANUP, forbidden = listOf(SERVICE, UI, GIT)),
+            "the dialog is handed the candidates and a callback, so it can be tested without a repository",
+        )
+    }
+
+    @Test
     fun `the UI reaches services only through PlatformBranchActions`() {
         val bridge = "${UI}PlatformBranchActions"
 
@@ -156,6 +165,7 @@ class ArchitectureTest {
         const val MODEL = "${ROOT}model/"
         const val SERVICE = "${ROOT}service/"
         const val UI = "${ROOT}ui/"
+        const val CLEANUP = "${ROOT}cleanup/"
         const val GIT = "git4idea/"
 
         val COMPILER_GENERATED = setOf("androidx/compose/runtime/internal/StabilityInferred")

@@ -191,7 +191,9 @@ private fun BranchRowList(model: BranchSwitcherModel, listState: LazyListState, 
                 branchRows(rows.remote, context)
             }
 
-            branchRows(listOfNotNull(rows.fetch, rows.new, rows.rename) + rows.actions, context)
+            branchRows(listOfNotNull(rows.fetch, rows.new, rows.rename), context)
+            branchRows(listOfNotNull(rows.cleanup), context, spacing = Dimens.SectionSpacing)
+            branchRows(rows.actions, context)
         }
     }
 }

@@ -637,6 +637,32 @@ class BranchSwitcherPopupTest {
         assertEquals(listOf<SwitchOutcome>(SwitchOutcome.Create("feature/popup-v2", startPoint = "feature/popup")), outcomes)
     }
 
+    @Test
+    fun `stale branches are marked and the overview offers to clean them up`() {
+        val merged = local("feature/merged").copy(isMerged = true)
+        val orphan = local("fix/orphan", tracking = Tracking(isGone = true))
+
+        runInEdtAndWait {
+            popup(branches(popupBranch, merged, orphan)).use { scene ->
+                scene.frames()
+
+                assertEquals(
+                    checkNotNull(scene.boundsOf("feature/merged")).center.y,
+                    checkNotNull(scene.boundsOf("merged")).center.y,
+                    2f,
+                )
+                val cleanup = checkNotNull(scene.boundsOf("Clean Up Stale Branches…"))
+                assertTrue(checkNotNull(scene.boundsOf("fix/orphan")).bottom <= cleanup.top, "the offer comes after the branches")
+                assertEquals(1, scene.imagesDescribed("2 stale branches").size)
+
+                scene.click("Clean Up Stale Branches…")
+            }
+        }
+
+        assertEquals(1, outcomes.size)
+        assertEquals(listOf(merged, orphan), (outcomes.single() as SwitchOutcome.CleanUp).candidates.map { it.branch })
+    }
+
     private fun threeBranches(): BranchList = branches(popupBranch, loginBranch, remote = listOf(formBranch))
 
     private fun popup(branches: BranchList, actions: FakeBranchActions = FakeBranchActions(branches)): PopupScene {

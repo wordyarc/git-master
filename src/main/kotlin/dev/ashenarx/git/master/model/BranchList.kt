@@ -54,6 +54,7 @@ fun branchListOf(
             .filterNot { it.name == current }
             .sortedWith(
                 compareBy<BranchItem.Local> { recency[it.name] ?: Int.MAX_VALUE }
+                    .thenBy { it.isStale }
                     .thenByDescending { it.lastCommit ?: Long.MIN_VALUE }
                     .thenByDescending { it.isFavorite }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
@@ -77,8 +78,9 @@ data class BranchRows(
     val fetch: BranchItem.Fetch? = null,
     val rename: BranchItem.Rename? = null,
     val actions: List<BranchItem.Action> = emptyList(),
+    val cleanup: BranchItem.Cleanup? = null,
 ) {
-    val all: List<BranchItem> = local + folders + remote + listOfNotNull(fetch, new, rename) + actions
+    val all: List<BranchItem> = local + folders + remote + listOfNotNull(fetch, new, rename, cleanup) + actions
 
     val isEmpty: Boolean get() = all.isEmpty() && current == null
 }

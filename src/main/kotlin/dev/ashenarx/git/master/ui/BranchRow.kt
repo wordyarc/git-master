@@ -142,6 +142,8 @@ internal fun BranchRow(
                 modifier = Modifier.weight(1f),
             )
 
+            is BranchItem.Cleanup -> CleanupLabel(item, primary, secondary, Modifier.weight(1f))
+
             is BranchItem.Fetch -> Text(
                 text = GitMasterBundle.message(if (fetching) "popup.fetching" else "popup.fetch"),
                 color = if (fetching) secondary else primary,
@@ -187,6 +189,15 @@ private fun FolderLabel(folder: BranchItem.Folder, primary: Color, secondary: Co
 }
 
 @Composable
+private fun CleanupLabel(item: BranchItem.Cleanup, primary: Color, secondary: Color, modifier: Modifier) {
+    val size = remember(item.size) { GitMasterBundle.message("popup.cleanup.size", item.size) }
+
+    Text(GitMasterBundle.message("popup.cleanup"), color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Spacer(Modifier.width(Dimens.MetadataGap))
+    Text(item.size.toString(), color = secondary, maxLines = 1, modifier = Modifier.semantics { contentDescription = size })
+}
+
+@Composable
 private fun AgeLabel(lastCommit: Long?, now: Long, color: Color) {
     if (lastCommit == null) return
 
@@ -219,7 +230,7 @@ private fun NewBranchLabel(item: BranchItem.New, primary: Color, secondary: Colo
 
 @Composable
 private fun LocalMetadata(item: BranchItem.Local, color: Color) {
-    val marks = remember(item) { syncMarksOf(item.hasIncoming, item.hasOutgoing, item.tracking) }
+    val marks = remember(item) { branchMarksOf(item) }
     if (marks.isEmpty() && item.worktree == null) return
 
     Spacer(Modifier.width(Dimens.MetadataGap))
@@ -257,6 +268,7 @@ private fun iconOf(item: BranchItem): IconKey? = when (item) {
     is BranchItem.Fetch -> AllIconsKeys.Vcs.Fetch
     is BranchItem.Rename -> AllIconsKeys.Actions.Edit
     is BranchItem.Action -> iconOf(item.action)
+    is BranchItem.Cleanup -> AllIconsKeys.Actions.GC
 }
 
 private fun iconOf(action: BranchAction): IconKey? = when (action) {

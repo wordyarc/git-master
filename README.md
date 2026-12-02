@@ -96,6 +96,19 @@ Navigation**, the same ones that turn issue numbers in commit messages into link
 Everything except the favorite toggle closes the popup first and then runs through the IDE's Git integration, so
 deleting a branch shows the usual notification with **Restore**, and merging a local branch offers to delete it.
 
+## Cleaning up
+
+A local branch is *stale* when it is already merged or when the branch it tracks was deleted from the remote (*gone*,
+which a fetch with pruning reveals). Merged means that its commits are in `develop`, `master` or `main`, locally or on
+the remote; in a git flow repository the base branches are the ones `git flow init` named. A branch that points at the
+same commit as a base branch has nothing of its own yet and is not counted, so a branch created a minute ago is safe.
+
+Stale rows are marked *merged* or *gone*, and among the branches never checked out they come last. When there are any,
+the list ends with **Clean Up Stale Branches…**, which opens the same dialog as **Git | Clean Up Branches…**: every
+stale branch with a checkbox and the reason it is listed. Recently checked out and favorite branches are listed but not
+selected, and a branch checked out in another worktree is not listed. **Delete** goes through the IDE's Git
+integration, so the notification that follows can restore what was deleted.
+
 ## Folders
 
 In a branch name such as `feature/login-form`, the folders are dimmed so that the last part stands out.

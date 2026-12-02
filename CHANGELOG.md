@@ -20,4 +20,6 @@ The topmost section is published as the plugin's change notes.
 - The header says when the remote branches were last fetched, and the IDE's <b>Synchronize</b> shortcut fetches them without leaving the popup.
 - A name that matches no branch offers <b>Fetch and search again</b> before creating a branch, unless the remote branches were fetched in the last ten minutes.
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> on a branch starts a new branch from it, with the folder already typed: <code>feature/</code> from <code>develop</code> and <code>hotfix/</code> from <code>master</code> in a git flow repository, the folder of the selected branch otherwise.
+- Rows mark local branches already merged into <code>develop</code>, <code>master</code> or <code>main</code> as <i>merged</i>, and among branches never checked out, merged and gone ones come last.
+- <b>Git | Clean Up Branches…</b>, also offered at the end of the popup's list, deletes merged and gone branches after showing them with checkboxes; recently checked out and favorite branches are listed but not selected.
 - <kbd>Alt</kbd>+<kbd>Enter</kbd> on a branch lists what else can be done with it: compare it with the current branch, show its diff with the working tree, merge it, rebase onto it, add it to favorites, rename it, delete it, or open the issue its name refers to.

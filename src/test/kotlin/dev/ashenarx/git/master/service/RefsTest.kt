@@ -40,5 +40,15 @@ class RefsTest {
         assertEquals(Tracking(ahead = 4), trackingOf("ahead 4"))
     }
 
-    private fun line(vararg fields: String): String = (fields.toList() + List(3 - fields.size) { "" }).joinToString("\u001f")
+    @Test
+    fun `a branch is read with the commit it points at`() {
+        assertEquals("4f2a9c1e", refStates(listOf(line("refs/heads/main", "1", "", "4f2a9c1e"))).getValue("refs/heads/main").hash)
+    }
+
+    @Test
+    fun `merged branches are read by their short names`() {
+        assertEquals(setOf("feature/login", "main"), mergedBranches(listOf("refs/heads/feature/login", "refs/heads/main", "")))
+    }
+
+    private fun line(vararg fields: String): String = (fields.toList() + List(4 - fields.size) { "" }).joinToString("\u001f")
 }

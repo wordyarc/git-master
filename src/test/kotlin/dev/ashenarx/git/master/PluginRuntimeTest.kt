@@ -1,5 +1,6 @@
 package dev.ashenarx.git.master
 
+import com.intellij.notification.NotificationGroupManager
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.KeyboardShortcut
@@ -40,6 +41,22 @@ class PluginRuntimeTest {
 
         assertTrue(BranchSwitchAction.ID in ids, "expected ${BranchSwitchAction.ID} in $ids")
         assertEquals(ids.indexOf("Git.Branches") + 1, ids.indexOf(BranchSwitchAction.ID))
+    }
+
+    @Test
+    fun `the clean up action follows the switch action in the Git menu`() {
+        val manager = ActionManager.getInstance()
+        val menu = checkNotNull(manager.getAction("Git.MainMenu") as? DefaultActionGroup)
+        val ids = menu.childActionsOrStubs.map { manager.getId(it) }
+
+        assertEquals(CleanUpBranchesAction::class.java, manager.getAction(CleanUpBranchesAction.ID)?.javaClass)
+        assertEquals(ids.indexOf(BranchSwitchAction.ID) + 1, ids.indexOf(CleanUpBranchesAction.ID), "got $ids")
+        assertEquals("Clean Up Branches…", manager.getAction(CleanUpBranchesAction.ID).templateText)
+    }
+
+    @Test
+    fun `the notification group is registered under the id the code uses`() {
+        assertNotNull(NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP))
     }
 
     @Test
@@ -100,6 +117,14 @@ class PluginRuntimeTest {
             "popup.rename.prompt",
             "popup.branch.placeholder",
             "popup.branch.prompt",
+            "popup.cleanup",
+            "popup.merged",
+            "popup.merged.description",
+            "cleanup.title",
+            "cleanup.progress",
+            "cleanup.nothing",
+            "cleanup.select.all",
+            "cleanup.select.none",
             "action.show.diff",
             "action.favorite.add",
             "action.favorite.remove",

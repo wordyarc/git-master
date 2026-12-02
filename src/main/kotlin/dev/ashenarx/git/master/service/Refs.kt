@@ -7,7 +7,7 @@ import git4idea.commands.Git
 import git4idea.commands.GitCommand
 import git4idea.commands.GitLineHandler
 
-internal data class RefState(val lastCommit: Long, val tracking: Tracking = Tracking.NONE)
+internal data class RefState(val lastCommit: Long, val tracking: Tracking = Tracking.NONE, val hash: String = "")
 
 private const val LOCAL_BRANCHES = "refs/heads"
 
@@ -17,7 +17,7 @@ private const val SEPARATOR = '\u001f'
 
 private const val FORMAT_SEPARATOR = "%1f"
 
-private val FIELDS = listOf("%(refname)", "%(committerdate:unix)", "%(upstream:track,nobracket)")
+private val FIELDS = listOf("%(refname)", "%(committerdate:unix)", "%(upstream:track,nobracket)", "%(objectname)")
 
 private const val GONE = "gone"
 
@@ -30,9 +30,9 @@ internal fun refStates(lines: List<String>): Map<String, RefState> =
         val fields = line.split(SEPARATOR)
         if (fields.size < FIELDS.size) return@mapNotNull null
 
-        val (name, time, track) = fields
+        val (name, time, track, hash) = fields
         val lastCommit = time.toLongOrNull() ?: return@mapNotNull null
-        name to RefState(lastCommit, trackingOf(track))
+        name to RefState(lastCommit, trackingOf(track), hash)
     }.toMap()
 
 internal fun trackingOf(track: String): Tracking {
@@ -40,6 +40,23 @@ internal fun trackingOf(track: String): Tracking {
 
     val counts = track.split(", ").associate { it.substringBefore(' ') to (it.substringAfter(' ').toIntOrNull() ?: 0) }
     return Tracking(ahead = counts[AHEAD] ?: 0, behind = counts[BEHIND] ?: 0)
+}
+
+internal fun mergedBranches(lines: List<String>): Set<String> =
+    lines.filter { it.startsWith("$LOCAL_BRANCHES/") }.mapTo(HashSet()) { it.removePrefix("$LOCAL_BRANCHES/") }
+
+internal fun readMergedBranches(project: Project, root: VirtualFile, bases: List<String>): Set<String> {
+    if (bases.isEmpty()) return emptySet()
+
+    val handler = GitLineHandler(project, root, GitCommand.FOR_EACH_REF).apply {
+        setSilent(true)
+        addParameters("--format=%(refname)")
+        addParameters(bases.map { "--merged=$it" })
+        addParameters(LOCAL_BRANCHES)
+    }
+
+    val result = Git.getInstance().runCommand(handler)
+    return if (result.success()) mergedBranches(result.output) else emptySet()
 }
 
 internal fun readRefStates(project: Project, root: VirtualFile): Map<String, RefState> {

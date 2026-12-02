@@ -314,6 +314,31 @@ class GitBranchesTest {
         assertEquals("feat/", sandbox.branches.collect().flow?.feature)
     }
 
+    @Test
+    fun `a branch merged into the production branch is marked merged, a fresh one and an unmerged one are not`() =
+        timeoutRunBlocking(TIMEOUT) {
+            git(sandbox.root, "branch", "done", "untouched")
+            git(sandbox.root, "branch", "fresh", "main")
+            val merge = git(sandbox.root, "commit-tree", "main^{tree}", "-p", "main", "-p", "done", "-m", "Merge done").trim()
+            git(sandbox.root, "update-ref", "refs/heads/main", merge)
+            git(sandbox.root, "branch", "-f", "fresh", "main")
+            git(sandbox.root, "branch", "unmerged", git(sandbox.root, "commit-tree", "main^{tree}", "-p", "main", "-m", "Own work").trim())
+            sandbox.repository.update()
+
+            val local = sandbox.branches.collect().local.associateBy { it.name }
+
+            assertTrue(local.getValue("done").isMerged, "its commit is in main through the merge commit")
+            assertFalse(local.getValue("fresh").isMerged, "a branch just created from main has nothing of its own yet")
+            assertFalse(local.getValue("unmerged").isMerged)
+        }
+
+    @Test
+    fun `several branches are deleted at once`() = timeoutRunBlocking(TIMEOUT) {
+        sandbox.branches.delete(listOf("alpha", "beta"))
+
+        while (git(sandbox.root, "branch", "--list", "alpha", "beta").isNotBlank()) delay(POLL)
+    }
+
     private suspend fun worktreeOf(branch: String): String? =
         sandbox.branches.collect().local.single { it.name == branch }.worktree
 

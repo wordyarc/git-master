@@ -15,12 +15,14 @@ import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import dev.ashenarx.git.master.GitMasterBundle
 import dev.ashenarx.git.master.model.BranchItem
 import dev.ashenarx.git.master.model.BranchList
+import dev.ashenarx.git.master.model.CleanupCandidate
 import dev.ashenarx.git.master.model.GitFlow
 import dev.ashenarx.git.master.model.Head
 import dev.ashenarx.git.master.model.HeadState
 import dev.ashenarx.git.master.model.Issue
 import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.Tracking
+import dev.ashenarx.git.master.model.baseBranchesOf
 import dev.ashenarx.git.master.model.branchListOf
 import git4idea.branch.GitBranchIncomingOutgoingManager
 import git4idea.branch.GitBranchType
@@ -59,8 +61,13 @@ class GitBranches internal constructor(private val project: Project, private val
             coroutineScope {
                 val recent = async { readCheckoutReflog(project, root) }
                 val refs = async { readRefStates(project, root) }
-                val flow = async { readGitFlowConfig(project, root) }
-                BranchHistory(recent.await(), refs.await(), lastFetch(), flow.await())
+                val flowConfig = readGitFlowConfig(project, root)
+                val bases = baseRefsOf(flowConfig)
+                val merged = readMergedBranches(project, root, bases)
+                val states = refs.await()
+                val baseTips = bases.mapNotNullTo(HashSet()) { states[it]?.hash }
+                val stale = merged.filterTo(HashSet()) { states["refs/heads/$it"]?.hash !in baseTips }
+                BranchHistory(recent.await(), states, lastFetch(), flowConfig, stale)
             }
         }
         project.service<BranchHistoryCache>()[root] = history
@@ -96,6 +103,10 @@ class GitBranches internal constructor(private val project: Project, private val
         done.await()
     }
 
+    fun delete(names: List<String>) {
+        GitBrancher.getInstance(project).deleteBranches(names.associateWith { name -> targets { it.hasLocal(name) } }, null)
+    }
+
     fun issueOf(branch: String): Issue? =
         IssueNavigationConfiguration.getInstance(project).findIssueLinks(branch).firstOrNull()
             ?.let { Issue(id = it.range.substring(branch), url = it.targetUrl) }
@@ -111,7 +122,7 @@ class GitBranches internal constructor(private val project: Project, private val
         )
     }
 
-    fun perform(outcome: SwitchOutcome) {
+    fun perform(outcome: SwitchOutcome, onCleanUp: (List<CleanupCandidate>) -> Unit = {}) {
         val brancher = GitBrancher.getInstance(project)
 
         when (outcome) {
@@ -146,6 +157,8 @@ class GitBranches internal constructor(private val project: Project, private val
             is SwitchOutcome.Delete -> brancher.deleteBranch(outcome.branch, targets { it.hasLocal(outcome.branch) })
 
             is SwitchOutcome.OpenIssue -> BrowserUtil.browse(outcome.url)
+
+            is SwitchOutcome.CleanUp -> onCleanUp(outcome.candidates)
         }
     }
 
@@ -199,6 +212,7 @@ class GitBranches internal constructor(private val project: Project, private val
                     worktree = worktrees[branch.name],
                     lastCommit = history.refs[branch.fullName]?.lastCommit,
                     tracking = history.refs[branch.fullName]?.tracking ?: Tracking.NONE,
+                    isMerged = branch.name in history.merged,
                 )
             },
             remote = branches.remoteBranches.map { branch ->
@@ -212,9 +226,16 @@ class GitBranches internal constructor(private val project: Project, private val
         )
     }
 
-    private fun flowOf(history: BranchHistory): GitFlow? {
-        val names = repository.branches.localBranches.map { it.name } + repository.branches.remoteBranches.map { it.nameForRemoteOperations }
-        return gitFlowOf(history.flowConfig, names.toSet())
+    private fun flowOf(history: BranchHistory): GitFlow? = gitFlowOf(history.flowConfig, branchNames())
+
+    private fun branchNames(): Set<String> =
+        (repository.branches.localBranches.map { it.name } + repository.branches.remoteBranches.map { it.nameForRemoteOperations }).toSet()
+
+    private fun baseRefsOf(flowConfig: Map<String, String>): List<String> {
+        val bases = baseBranchesOf(gitFlowOf(flowConfig, branchNames()))
+        val local = bases.mapNotNull { repository.branches.findLocalBranch(it)?.fullName }
+        val remote = repository.branches.remoteBranches.filter { it.nameForRemoteOperations in bases }.map { it.fullName }
+        return local + remote
     }
 
     private fun lastFetch(): Long? =

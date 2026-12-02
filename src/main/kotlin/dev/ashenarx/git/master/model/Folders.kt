@@ -19,13 +19,15 @@ internal infix fun String.clashesWith(other: String): Boolean =
 internal fun BranchList.overview(): BranchRows {
     val rest = local.drop(RECENT_LIMIT)
     val folded = if (grouped) rest.foldable() else emptySet()
-    if (folded.isEmpty()) return BranchRows(local)
+    val cleanup = cleanupCandidates().size.takeIf { it > 0 }?.let(BranchItem::Cleanup)
+    if (folded.isEmpty()) return BranchRows(local, cleanup = cleanup)
 
     return BranchRows(
         local = local.take(RECENT_LIMIT) + rest.filterNot { folderOf(it.name) in folded },
         folders = folded.sortedWith(String.CASE_INSENSITIVE_ORDER).map { folder ->
             BranchItem.Folder(folder, size = (local.map { it.name } + listOfNotNull(head?.name)).count { it.startsWith(folder) })
         },
+        cleanup = cleanup,
     )
 }
 

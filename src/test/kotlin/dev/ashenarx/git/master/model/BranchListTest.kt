@@ -383,6 +383,41 @@ class BranchListTest {
 
     private fun ordered(vararg names: String): BranchList = BranchList(head, local = names.map { local(it) }, remote = emptyList())
 
+    @Test
+    fun `among branches never checked out, stale ones come last, while the checkout history keeps its order`() {
+        val list = branchListOf(
+            head = head,
+            current = "main",
+            local = listOf(
+                local("feature/merged", lastCommit = 300).copy(isMerged = true),
+                local("feature/orphan", lastCommit = 250).copy(tracking = Tracking(isGone = true)),
+                local("feature/live", lastCommit = 100),
+                local("feature/left", lastCommit = 50).copy(isMerged = true),
+            ),
+            remote = emptyList(),
+            recent = listOf("main", "feature/left"),
+        )
+
+        assertEquals(
+            listOf("feature/left", "feature/live", "feature/merged", "feature/orphan"),
+            list.local.map { it.name },
+            "the previous branch stays first even when merged, so Enter after opening still goes back to it",
+        )
+    }
+
+    @Test
+    fun `the overview ends with a row that offers to clean up the stale branches`() {
+        val list = BranchList(
+            head = head,
+            local = listOf(local("live"), local("merged").copy(isMerged = true), local("orphan").copy(tracking = Tracking(isGone = true))),
+            remote = emptyList(),
+        )
+
+        assertEquals(BranchItem.Cleanup(size = 2), list.overview().cleanup)
+        assertNull(list.matching("live", newName = null).rows.cleanup, "a search is about finding a branch, not cleaning up")
+        assertNull(BranchList(head, listOf(local("live")), emptyList()).overview().cleanup, "nothing stale, nothing to offer")
+    }
+
     private fun listOf(vararg names: String, recent: List<String>): BranchList =
         branchListOf(head, current = "main", local = names.map { local(it) }, remote = emptyList(), recent = recent)
 

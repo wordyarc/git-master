@@ -21,6 +21,7 @@ internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     is BranchItem.Fetch -> Hint(ENTER, "popup.hint.fetch")
     is BranchItem.Action -> Hint(ENTER, "popup.hint.run")
     is BranchItem.Rename -> Hint(ENTER, "popup.hint.rename")
+    is BranchItem.Cleanup -> Hint(ENTER, "popup.hint.cleanup")
 }
 
 internal fun secondaryHintsFor(item: BranchItem?): List<Hint> =
@@ -39,6 +40,7 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.fetch",
     "popup.hint.run",
     "popup.hint.rename",
+    "popup.hint.cleanup",
     "popup.hint.actions",
     "popup.hint.branch",
     "popup.hint.back",
@@ -52,6 +54,10 @@ internal fun syncMarksOf(hasIncoming: Boolean, hasOutgoing: Boolean, tracking: T
     countedMark(OUTGOING_MARK, tracking.ahead, hasOutgoing, "popup.outgoing"),
     Mark(GitMasterBundle.message("popup.gone"), GitMasterBundle.message("popup.gone.description")).takeIf { tracking.isGone },
 )
+
+internal fun branchMarksOf(branch: BranchItem.Local): List<Mark> =
+    syncMarksOf(branch.hasIncoming, branch.hasOutgoing, branch.tracking) +
+        listOfNotNull(Mark(GitMasterBundle.message("popup.merged"), GitMasterBundle.message("popup.merged.description")).takeIf { branch.isMerged })
 
 private fun countedMark(mark: String, count: Int, flagged: Boolean, key: String): Mark? = when {
     count > 0 -> Mark("$mark$count", GitMasterBundle.message("$key.count", count))

@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
@@ -69,7 +70,11 @@ internal class BranchSwitcherPopupService(private val project: Project, private 
 
         popup = createPopup(panel).also {
             Disposer.register(it) { popupScope.cancel("Git Master popup disposed") }
-            it.setFinalRunnable { outcome?.let(branches::perform) }
+            it.setFinalRunnable {
+                outcome?.let { result ->
+                    branches.perform(result) { candidates -> project.service<BranchCleanup>().show(branches, model.branches, candidates) }
+                }
+            }
             tracker.register(it)
             branches.onChange(it) { model.refresh() }
             it.showCenteredInCurrentWindow(project)
