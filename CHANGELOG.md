@@ -2,6 +2,8 @@
 
 The topmost section is published as the plugin's change notes.
 
+## 1.*.*
+
 ## 1.1.0
 
 - Searching lists a remote branch such as <code>origin/develop</code> even when a local <code>develop</code> exists; <kbd>Enter</kbd> checks out <code>develop</code> and moves it to the last fetched state without going to the network, asking first if that would drop local commits.
