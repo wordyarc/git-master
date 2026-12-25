@@ -35,6 +35,7 @@ import git4idea.branch.GitBrancher.DeleteOnMergeOption
 import git4idea.config.GitVcsSettings
 import git4idea.fetch.GitFetchResult
 import git4idea.fetch.GitFetchSupport
+import git4idea.remote.hosting.GitRemoteBranchesUtil
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
 import git4idea.repo.GitRepositoryManager
@@ -134,10 +135,9 @@ class GitBranches internal constructor(private val project: Project, private val
                 brancher.checkout(branch.name, false, targets { it.hasLocal(branch.name) }, afterCheckout)
             }
 
-            is SwitchOutcome.Track -> {
-                val branch = outcome.branch
-                val targets = targets { it.branches.findRemoteBranch(branch.name) != null && !it.hasLocal(branch.localName) }
-                brancher.checkoutNewBranchStartingFrom(branch.localName, branch.name, targets, null)
+            is SwitchOutcome.Track -> repository.branches.findRemoteBranch(outcome.branch.name)?.let { remote ->
+                val targets = targets { it.branches.findRemoteBranch(remote.name) != null }
+                GitRemoteBranchesUtil.checkoutRemoteBranch(project, targets, remote.name)
             }
 
             is SwitchOutcome.Create -> create(outcome.name, outcome.startPoint)

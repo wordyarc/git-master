@@ -60,7 +60,8 @@ fun branchListOf(
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
             ),
         remote = remote
-            .filterNot { it.localName in localNames || it.localName == SYMBOLIC_HEAD }
+            .filterNot { it.localName == SYMBOLIC_HEAD }
+            .map { it.copy(hasLocal = it.localName in localNames) }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
         grouped = grouped,
         canFetch = canFetch,
@@ -96,7 +97,11 @@ internal fun BranchList.matching(query: String, newName: String?, offerFetch: Bo
     val text = query.trim()
     if (text.isEmpty()) return Ranking(overview(), emptyMap(), top = null)
 
-    val folder = folderOf(text)?.takeIf { hasFolder(it) }
+    val remotePrefix = remote.firstOrNull { text.startsWith(it.prefix) }?.prefix
+    val folder = folderOf(text.removePrefix(remotePrefix.orEmpty()))
+        ?.let { remotePrefix.orEmpty() + it }
+        ?.takeIf { hasFolder(it) }
+        ?: remotePrefix
     val scope = folder.orEmpty()
     val matcher = text.removePrefix(scope).takeUnless { it.isBlank() }?.let(::BranchMatcher)
     val highlights = HashMap<String, List<IntRange>>()
@@ -112,7 +117,7 @@ internal fun BranchList.matching(query: String, newName: String?, offerFetch: Bo
     }.sortedByDescending { degrees.getValue(it.id) }
 
     val matchedLocal = local.ranked { it.name }
-    val matchedRemote = remote.ranked { it.localName }
+    val matchedRemote = remote.ranked { if (remotePrefix == null) it.localName else it.name }
     val current = listOfNotNull(head?.let { BranchItem.Current(it.name) }).ranked { it.name }.firstOrNull()
     val new = newName?.takeUnless { isTaken(it) }?.let { BranchItem.New(it, base = head?.name) }
     val fetch = BranchItem.Fetch.takeIf { offerFetch && matchedLocal.isEmpty() && matchedRemote.isEmpty() && current == null }
@@ -128,10 +133,12 @@ internal fun BranchList.matching(query: String, newName: String?, offerFetch: Bo
 private fun BranchList.hasFolder(folder: String): Boolean =
     head?.name?.startsWith(folder) == true ||
         local.any { it.name.startsWith(folder) } ||
-        remote.any { it.localName.startsWith(folder) }
+        remote.any { it.localName.startsWith(folder) || it.name.startsWith(folder) }
 
 internal fun BranchList.isTaken(name: String): Boolean =
-    head?.name?.clashesWith(name) == true || local.any { it.name clashesWith name } || remote.any { it.localName == name }
+    head?.name?.clashesWith(name) == true ||
+        local.any { it.name clashesWith name } ||
+        remote.any { it.localName == name || "$name/".startsWith(it.prefix) }
 
 private val WHOLE_FOLDER = Match(degree = 0, ranges = emptyList())
 

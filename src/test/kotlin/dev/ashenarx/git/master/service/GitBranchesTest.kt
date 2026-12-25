@@ -4,6 +4,10 @@ import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.notification.Notification
 import com.intellij.notification.Notifications
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -18,7 +22,9 @@ import dev.ashenarx.git.master.model.SwitchOutcome
 import dev.ashenarx.git.master.model.Tracking
 import git4idea.config.GitVcsSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -63,7 +69,7 @@ class GitBranchesTest {
 
         assertEquals(initial, list.local.single { it.name == "alpha" }.lastCommit)
         assertEquals(later, list.local.single { it.name == "untouched" }.lastCommit)
-        assertEquals(initial, list.remote.single().lastCommit, "origin/fix points at the first commit")
+        assertEquals(initial, list.remote.single { it.name == "origin/fix" }.lastCommit, "origin/fix points at the first commit")
     }
 
     @Test
@@ -102,11 +108,11 @@ class GitBranchesTest {
     }
 
     @Test
-    fun `remote branches leave out the ones already checked out locally and the remote HEAD`() = timeoutRunBlocking(TIMEOUT) {
+    fun `remote branches say which of them have a local branch and leave out the remote HEAD`() = timeoutRunBlocking(TIMEOUT) {
         val list = sandbox.branches.collect()
 
-        assertEquals(listOf("origin/fix"), list.remote.map { it.name })
-        assertEquals("fix", list.remote.single().localName)
+        assertEquals(listOf("origin/fix" to false, "origin/main" to true), list.remote.map { it.name to it.hasLocal })
+        assertEquals("fix", list.remote.first().localName)
     }
 
     @Test
@@ -143,11 +149,46 @@ class GitBranchesTest {
 
     @Test
     fun `checking out a remote branch creates a local branch that tracks it`() = timeoutRunBlocking(TIMEOUT) {
-        sandbox.branches.perform(SwitchOutcome.Track(BranchItem.Remote("origin/fix", remote = "origin")))
+        track("fix")
 
         sandbox.awaitBranch("fix")
         assertEquals("origin/fix", git(sandbox.root, "rev-parse", "--abbrev-ref", "fix@{upstream}").trim())
     }
+
+    @Test
+    fun `checking out a remote branch moves the local branch that is behind it`() = timeoutRunBlocking(TIMEOUT) {
+        remoteBranch("alpha", at = "untouched")
+
+        track("alpha")
+
+        sandbox.awaitBranch("alpha")
+        assertEquals(hashOf("origin/alpha"), hashOf("alpha"), "the fetched commits are there without going to the network")
+    }
+
+    @Test
+    fun `checking out the remote branch of the current one moves the current branch`() = timeoutRunBlocking(TIMEOUT) {
+        remoteBranch("main", at = "untouched")
+
+        track("main")
+
+        while (hashOf("main") != hashOf("origin/main")) delay(POLL)
+        assertEquals("main", git(sandbox.root, "branch", "--show-current").trim())
+    }
+
+    @Test
+    fun `local commits the remote branch lacks are not dropped without asking`(@TestDisposable disposable: Disposable) =
+        timeoutRunBlocking(TIMEOUT) {
+            remoteBranch("untouched", at = "main")
+            val before = hashOf("untouched")
+            val asked = CompletableDeferred<String>()
+            TestDialogManager.setTestDialog(TestDialog { asked.complete(it); Messages.CANCEL }, disposable)
+
+            track("untouched")
+
+            assertTrue("untouched" in asked.await(), "the question names the branch")
+            assertEquals(before, hashOf("untouched"))
+            assertEquals("main", git(sandbox.root, "branch", "--show-current").trim(), "cancelling leaves everything as it was")
+        }
 
     @Test
     fun `creating a branch starts it from the current one and switches to it`() = timeoutRunBlocking(TIMEOUT) {
@@ -375,6 +416,17 @@ class GitBranchesTest {
         assertEquals("A stash was saved on alpha", notification.content)
         assertEquals(listOf("Unstash…"), notification.actions.map { it.templateText })
     }
+
+    private suspend fun track(branch: String) = withContext(Dispatchers.EDT) {
+        sandbox.branches.perform(SwitchOutcome.Track(BranchItem.Remote("origin/$branch", remote = "origin")))
+    }
+
+    private fun remoteBranch(name: String, at: String) {
+        git(sandbox.root, "update-ref", "refs/remotes/origin/$name", at)
+        sandbox.repository.update()
+    }
+
+    private fun hashOf(ref: String): String = git(sandbox.root, "rev-parse", ref).trim()
 
     private fun stashOn(branch: String) {
         git(sandbox.root, "checkout", branch)

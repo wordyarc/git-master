@@ -58,7 +58,7 @@ On macOS, the popup opens with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&#96;</kbd>
 <kbd>Enter</kbd> acts on the selected row:
 
 - a local branch is checked out;
-- a remote branch is checked out as a new local branch;
+- a remote branch is checked out as a new local branch, or updates the local branch of the same name;
 - a name that matches no branch is created from the current branch and checked out;
 - a branch checked out in another worktree opens that worktree;
 - a folder lists its branches.
@@ -84,6 +84,11 @@ into one folder row. Opening a folder types its name into the search, and typing
 Folders follow the **Group By Directory** option of the IDE's Branches popup.
 
 ## Remote branches
+
+A search lists remote branches under the local ones, also when both have the same name. Checking out `origin/develop`
+switches to `develop` and moves it to where `origin/develop` was at the last fetch, without going to the network. If
+`develop` has commits that `origin/develop` lacks, the IDE asks whether to rebase or drop them. Type `origin/` to search
+only the branches of that remote.
 
 The header says when the remote branches were last fetched. The **Synchronize** shortcut fetches them without leaving
 the popup. When a search matches no branch and the last fetch is more than ten minutes old, the list offers **Fetch and

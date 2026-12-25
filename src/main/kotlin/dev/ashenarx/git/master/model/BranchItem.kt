@@ -42,10 +42,13 @@ sealed interface BranchItem {
         val remote: String,
         val lastCommit: Long? = null,
         val summary: CommitSummary? = null,
+        val hasLocal: Boolean = false,
     ) : Branch {
         override val id: String get() = "remote:$name"
 
-        override val localName: String get() = name.removePrefix("$remote/")
+        override val localName: String get() = name.removePrefix(prefix)
+
+        internal val prefix: String get() = "$remote/"
     }
 
     data class New(override val name: String, val base: String?, val startPoint: String? = null) : Switchable {

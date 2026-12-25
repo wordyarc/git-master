@@ -89,7 +89,7 @@ class BranchListTest {
     }
 
     @Test
-    fun `a remote branch that already has a local counterpart is not listed twice`() {
+    fun `a remote branch is listed next to the local branch of the same name and knows about it`() {
         val list = branchListOf(
             head = head,
             current = "main",
@@ -98,7 +98,11 @@ class BranchListTest {
             recent = emptyList(),
         )
 
-        assertEquals(listOf("origin/fix"), list.remote.map { it.name }, "the local branch is the one to check out")
+        assertEquals(
+            listOf("origin/feature" to true, "origin/fix" to false, "origin/main" to true),
+            list.remote.map { it.name to it.hasLocal },
+            "the local branch may be behind, so the two are different places to go",
+        )
     }
 
     @Test
@@ -230,6 +234,53 @@ class BranchListTest {
         val rows = sample().matching(query = "origin", newName = null).rows
 
         assertEquals(emptyList<BranchItem.Remote>(), rows.remote, "every remote branch would match its own remote's name")
+    }
+
+    @Test
+    fun `a query that starts with the name of a remote searches only that remote`() {
+        val list = paired()
+
+        val ranking = list.matching(query = "origin/dev", newName = "origin/dev")
+
+        assertEquals(emptyList<BranchItem.Local>(), ranking.rows.local)
+        assertEquals(listOf("origin/develop"), ranking.rows.remote.map { it.name }, "upstream/develop is on another remote")
+        assertEquals("origin/", ranking.folder)
+        val branch = ranking.rows.remote.single()
+        assertEquals("dev", checkNotNull(ranking.highlights[branch.id]).joinToString("") { branch.name.substring(it) })
+    }
+
+    @Test
+    fun `the name of a remote alone lists all its branches`() {
+        val rows = paired().matching(query = "origin/", newName = "origin").rows
+
+        assertEquals(listOf("origin/develop", "origin/feature/login", "origin/fix/login"), rows.all.map { it.name })
+    }
+
+    @Test
+    fun `a folder after the name of a remote narrows the list to that folder`() {
+        val ranking = paired().matching(query = "origin/feature/log", newName = null)
+
+        assertEquals(listOf("origin/feature/login"), ranking.rows.remote.map { it.name })
+        assertEquals("origin/feature/", ranking.folder)
+    }
+
+    @Test
+    fun `a local branch is never named after a remote`() {
+        val rows = paired().matching(query = "origin/nothing", newName = "origin/nothing").rows
+
+        assertNull(rows.new, "git could not tell origin/nothing the local branch from the remote one")
+        assertEquals(
+            BranchItem.Fetch,
+            paired().matching(query = "origin/nothing", newName = "origin/nothing", offerFetch = true).rows.fetch,
+            "the remote may have the branch by now",
+        )
+    }
+
+    @Test
+    fun `the remote branch of the current one can be checked out`() {
+        val ranking = paired().copy(head = Head("develop"), local = emptyList()).matching(query = "origin/develop", newName = null)
+
+        assertEquals("origin/develop", ranking.top?.name)
     }
 
     @Test
@@ -379,6 +430,14 @@ class BranchListTest {
         head = head,
         local = listOf(local("feature/logout"), local("bugfix/feature-flag"), local("feature/login"), local("spike")),
         remote = listOf(remote("origin/bot/gradle-9"), remote("origin/feature/remote-only")),
+    )
+
+    private fun paired(): BranchList = branchListOf(
+        head = head,
+        current = "main",
+        local = listOf(local("main"), local("develop")),
+        remote = listOf("origin/develop", "origin/feature/login", "origin/fix/login", "upstream/develop").map { remote(it) },
+        recent = emptyList(),
     )
 
     private fun ordered(vararg names: String): BranchList = BranchList(head, local = names.map { local(it) }, remote = emptyList())

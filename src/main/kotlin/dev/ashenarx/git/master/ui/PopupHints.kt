@@ -15,7 +15,7 @@ internal data class Hint(val stroke: KeyStroke, val labelKey: String)
 internal fun hintFor(item: BranchItem?): Hint? = when (item) {
     null, is BranchItem.Current -> null
     is BranchItem.Local -> Hint(ENTER, if (item.worktree == null) "popup.hint.checkout" else "popup.hint.worktree")
-    is BranchItem.Remote -> Hint(ENTER, "popup.hint.track")
+    is BranchItem.Remote -> Hint(ENTER, if (item.hasLocal) "popup.hint.update" else "popup.hint.track")
     is BranchItem.New -> Hint(ENTER, "popup.hint.create")
     is BranchItem.Folder -> Hint(ENTER, "popup.hint.folder")
     is BranchItem.Fetch -> Hint(ENTER, "popup.hint.fetch")
@@ -35,6 +35,7 @@ internal val HINT_LABEL_KEYS = listOf(
     "popup.hint.checkout",
     "popup.hint.worktree",
     "popup.hint.track",
+    "popup.hint.update",
     "popup.hint.create",
     "popup.hint.folder",
     "popup.hint.fetch",
